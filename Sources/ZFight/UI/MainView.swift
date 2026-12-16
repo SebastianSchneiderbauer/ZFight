@@ -46,6 +46,10 @@ struct MainView: View {
             handleDrop(providers)
         }
         .animation(Motion.base, value: dropTargeted)
+        .menuLayer(app.menu)
+        .onChange(of: app.session?.image.id) { app.menu.close() }
+        .onChange(of: app.session?.view.tool) { app.menu.close() }
+        .onChange(of: panelOpen) { app.menu.close() }
         .confirmations(in: .main)
     }
 

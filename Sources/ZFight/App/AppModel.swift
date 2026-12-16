@@ -47,6 +47,7 @@ struct ConfirmRequest: Identifiable {
 @Observable
 @MainActor
 final class AppModel {
+    let menu = AnchoredMenu()
     let settings = AppSettings()
     let themeFile = ThemeFile.load()
     let catalog = ModelCatalog.load()

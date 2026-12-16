@@ -100,27 +100,19 @@ struct ViewSwitcher: View {
 
 struct CompareButton: View {
     let session: Session
-    @Environment(\.theme) private var theme
-    @ViewState private var open = false
+    @Environment(AppModel.self) private var app
 
     var body: some View {
         IconButton(symbol: session.compare == .sideBySide ? "rectangle.split.2x1" : "square.split.2x1",
-                   help: "Compare with the original", active: session.compare != .off) {
-            open.toggle()
-        }
-        .popover(isPresented: $open, arrowEdge: .bottom) {
-            VStack(alignment: .leading, spacing: 1) {
-                ForEach(CompareMode.allCases) { mode in
-                    MenuRow(title: mode.title, detail: detail(mode), checked: session.compare == mode) {
-                        animate(.spatial) { session.compare = mode }
-                        open = false
-                    }
+                   help: "Compare with the original", active: session.compare != .off || app.menu.trigger == .compare) {
+            let modes = CompareMode.allCases
+            app.menu.toggle(.compare, items: modes.map { mode in
+                AnchoredMenu.Item(title: mode.title, detail: detail(mode)) {
+                    animate(.spatial) { session.compare = mode }
                 }
-            }
-            .padding(5)
-            .frame(width: 220)
-            .environment(\.theme, theme)
+            }, selected: modes.firstIndex(of: session.compare) ?? 0)
         }
+        .menuAnchor(.compare)
     }
 
     private func detail(_ mode: CompareMode) -> String? {

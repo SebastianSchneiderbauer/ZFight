@@ -151,14 +151,19 @@ struct ChipMenu<Value: Hashable>: View {
     let label: String?
     let options: [(value: Value, title: String, detail: String?)]
     @Binding var selection: Value
-    var onSelect: ((Value) -> Void)? = nil
+    let tool: Tool
     @Environment(\.theme) private var theme
-    @ViewState private var open = false
+    @Environment(AppModel.self) private var app
     @ViewState private var hover = false
 
     var body: some View {
-        Button { animate(.base) { open.toggle() } } label: {
-            HStack(spacing: 5) {
+        let open = app.menu.trigger == .quality(tool)
+        Button {
+            app.menu.toggle(.quality(tool), items: options.map { option in
+                AnchoredMenu.Item(title: option.title, detail: option.detail) { selection = option.value }
+            }, selected: options.firstIndex { $0.value == selection } ?? 0)
+        } label: {
+            HStack(spacing: theme.spacing.xs) {
                 if let label {
                     Text(label).foregroundStyle(theme.colors.textSecondary)
                 }
@@ -167,7 +172,7 @@ struct ChipMenu<Value: Hashable>: View {
                 Image(systemName: "chevron.down")
                     .font(.system(size: 8, weight: .bold))
                     .foregroundStyle(theme.colors.textTertiary)
-                    .rotationEffect(.degrees(open ? 180 : 0))
+
             }
             .font(theme.font(.label))
             .padding(.horizontal, 10)
@@ -178,58 +183,9 @@ struct ChipMenu<Value: Hashable>: View {
         .buttonStyle(PressScaleStyle())
         .onHover { hover = $0 }
         .animation(Motion.snap, value: hover)
-        .popover(isPresented: $open, arrowEdge: .bottom) {
-            VStack(alignment: .leading, spacing: 1) {
-                ForEach(options, id: \.value) { option in
-                    MenuRow(title: option.title, detail: option.detail, checked: option.value == selection) {
-                        selection = option.value
-                        onSelect?(option.value)
-                        open = false
-                    }
-                }
-            }
-            .padding(5)
-            .frame(minWidth: 200)
-            .environment(\.theme, theme)
-        }
+        .menuAnchor(.quality(tool))
         .accessibilityLabel(label ?? "")
         .accessibilityValue(options.first { $0.value == selection }?.title ?? "")
-    }
-}
-
-struct MenuRow: View {
-    let title: String
-    var detail: String? = nil
-    var checked = false
-    var destructive = false
-    let action: () -> Void
-    @Environment(\.theme) private var theme
-    @ViewState private var hover = false
-
-    var body: some View {
-        Button(action: action) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Image(systemName: "checkmark")
-                    .font(.system(size: 10, weight: .semibold))
-                    .opacity(checked ? 1 : 0)
-                    .foregroundStyle(hover ? theme.colors.onAccent : theme.colors.accent)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(title).font(theme.font(.body))
-                    if let detail {
-                        Text(detail).font(theme.font(.caption))
-                            .foregroundStyle(hover ? theme.colors.onAccent.opacity(0.8) : theme.colors.textSecondary)
-                    }
-                }
-                Spacer(minLength: 0)
-            }
-            .foregroundStyle(hover ? theme.colors.onAccent : destructive ? theme.colors.danger : theme.colors.textPrimary)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 5)
-            .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(hover ? theme.colors.accent : .clear))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { hover = $0 }
     }
 }
 

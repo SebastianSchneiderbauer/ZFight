@@ -64,6 +64,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ) { _ in Motion.refresh() }
 
         installKeyMonitor()
+        NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: window, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.app.menu.close() }
+        }
         NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main) { [weak self] note in
             guard let window = note.object as? NSWindow else { return }
             MainActor.assumeIsolated {
@@ -132,6 +135,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self else { return event }
             let app = self.app
             guard let window = event.window, AppDelegate.isMain(window) else { return event }
+            if app.menu.handle(event) { return nil }
             if window.firstResponder is NSText { return event }
             let plain = event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting([.capsLock, .numericPad, .function]).isEmpty
             switch event.keyCode {

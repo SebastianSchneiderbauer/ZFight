@@ -251,7 +251,7 @@ private struct QualityChip: View {
             ChipMenu(label: "Quality",
                      options: levels.map { ($0, $0.title, detail($0)) },
                      selection: Binding(get: { tool == .cutout ? session.cutoutOptions.quality : session.depthOptions.quality },
-                                        set: { app.setQuality($0, for: tool) }))
+                                        set: { app.setQuality($0, for: tool) }), tool: tool)
             Spacer()
         }
     }
