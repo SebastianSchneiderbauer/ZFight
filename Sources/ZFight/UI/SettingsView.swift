@@ -58,6 +58,26 @@ struct SettingsView: View {
         .frame(width: 720, height: 520)
         .background(theme.colors.window)
         .animation(Motion.base, value: app.settingsTab)
+        .background(SettingsWindowReader(app: app))
+        .confirmations(in: .settings)
+    }
+}
+
+private struct SettingsWindowReader: NSViewRepresentable {
+    let app: AppModel
+    func makeNSView(context: Context) -> Reader {
+        let view = Reader()
+        view.app = app
+        return view
+    }
+    func updateNSView(_ view: Reader, context: Context) {}
+
+    final class Reader: NSView {
+        weak var app: AppModel?
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            app?.settingsWindow = window
+        }
     }
 }
 
@@ -360,7 +380,7 @@ private struct ModelRow: View {
     }
 
     private func delete() {
-        app.confirm = ConfirmRequest(
+        app.present(ConfirmRequest(
             title: "Delete \(model.name)?",
             message: "This frees \(Format.bytes(app.store.diskSize(model.id))). \(model.quality.title) quality will ask to download it again.",
             buttons: [
@@ -369,7 +389,7 @@ private struct ModelRow: View {
                     app.runtime.unload(model.id)
                     app.store.delete(model.id)
                 },
-            ])
+            ]), in: .settings)
     }
 }
 

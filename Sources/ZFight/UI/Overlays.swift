@@ -279,7 +279,7 @@ struct StatusChip: View {
                 .buttonStyle(PressScaleStyle())
                 .help("Loaded models and their memory. Unload all with ⇧⌘U.")
                 .popover(isPresented: $open, arrowEdge: .top) {
-                    LoadedModelsPopover().environment(app).environment(\.theme, theme)
+                    LoadedModelsPopover(close: { open = false }).environment(app).environment(\.theme, theme)
                 }
                 .transition(Motion.presence(from: .bottom, anchor: .bottomLeading))
             }
@@ -289,6 +289,7 @@ struct StatusChip: View {
 }
 
 struct LoadedModelsPopover: View {
+    let close: () -> Void
     @Environment(AppModel.self) private var app
     @Environment(\.theme) private var theme
 
@@ -306,7 +307,7 @@ struct LoadedModelsPopover: View {
                     IconButton(symbol: app.runtime.isPinned(m.id) ? "pin.fill" : "pin",
                                help: app.runtime.isPinned(m.id) ? "Unpin" : "Keep loaded (pin)",
                                active: app.runtime.isPinned(m.id)) { app.runtime.togglePin(m.id) }
-                    Button("Unload") { app.unload(m.id) }
+                    Button("Unload") { close(); app.unload(m.id) }
                         .buttonStyle(ZButtonStyle(kind: .secondary, compact: true))
                 }
                 .transition(Motion.presence(from: .trailing))
@@ -314,7 +315,7 @@ struct LoadedModelsPopover: View {
             HStack {
                 Text(idleText).font(theme.font(.caption)).foregroundStyle(theme.colors.textTertiary)
                 Spacer()
-                Button("Unload all") { app.unloadAll() }
+                Button("Unload all") { close(); app.unloadAll() }
                     .buttonStyle(ZButtonStyle(kind: .quiet, compact: true))
             }
         }
@@ -425,46 +426,71 @@ struct ToastView: View {
 
 // MARK: - Blocking decision
 
+extension View {
+    func confirmations(in host: AppModel.Host) -> some View {
+        modifier(ConfirmationHost(host: host))
+    }
+}
+
+private struct ConfirmationHost: ViewModifier {
+    let host: AppModel.Host
+    @Environment(AppModel.self) private var app
+
+    @Environment(\.theme) private var theme
+
+    func body(content: Content) -> some View {
+        let request = app.confirmations[host]
+        content
+            .disabled(request != nil)
+            .accessibilityHidden(request != nil)
+            .overlay {
+                if let request {
+                    theme.colors.scrim.ignoresSafeArea()
+                        .onTapGesture { animate(.base) { app.confirmations[host] = nil } }
+                        .transition(.opacity)
+                    ConfirmDialog(host: host, request: request)
+                        .transition(Motion.presence())
+                }
+            }
+            .onDisappear { app.confirmations[host] = nil }
+    }
+}
+
 struct ConfirmDialog: View {
+    let host: AppModel.Host
     let request: ConfirmRequest
     @Environment(AppModel.self) private var app
     @Environment(\.theme) private var theme
-    @ViewState private var shown = false
+    @FocusState private var cancelFocused: Bool
 
     var body: some View {
         @Bindable var app = app
-        ZStack {
-            theme.colors.scrim.ignoresSafeArea()
-                .onTapGesture { close(request.buttons.first { $0.role == .cancel }) }
-            VStack(alignment: .leading, spacing: theme.spacing.m) {
-                Text(request.title).font(theme.font(.headline)).foregroundStyle(theme.colors.textPrimary)
-                Text(request.message).font(theme.font(.body)).foregroundStyle(theme.colors.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let toggle = request.toggle {
-                    ZToggle(title: toggle.title, isOn: $app.confirmToggle)
-                }
-                HStack(spacing: theme.spacing.s) {
-                    Spacer()
-                    ForEach(request.buttons) { b in
-                        let button = Button(b.title) { close(b) }
-                            .buttonStyle(ZButtonStyle(kind: kind(b.role)))
-                        if b.role == .cancel {
-                            button.keyboardShortcut(.cancelAction)
-                        } else if b.role == .destructive || b.role == .primary {
-                            button.keyboardShortcut(.defaultAction)
-                        } else {
-                            button
-                        }
+        VStack(alignment: .leading, spacing: theme.spacing.m) {
+            Text(request.title).font(theme.font(.headline)).foregroundStyle(theme.colors.textPrimary)
+            Text(request.message).font(theme.font(.body)).foregroundStyle(theme.colors.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if let toggle = request.toggle {
+                ZToggle(title: toggle.title, isOn: $app.confirmToggle)
+            }
+            HStack(spacing: theme.spacing.s) {
+                Spacer()
+                ForEach(request.buttons) { b in
+                    let button = Button(b.title) { close(b) }
+                        .buttonStyle(ZButtonStyle(kind: kind(b.role)))
+                    if b.role == .cancel {
+                        button.keyboardShortcut(.cancelAction).focused($cancelFocused)
+                    } else if b.role == .destructive || b.role == .primary {
+                        button.keyboardShortcut(.defaultAction)
+                    } else {
+                        button
                     }
                 }
             }
-            .padding(theme.spacing.xl)
-            .frame(width: 440)
-            .surface(theme, radius: theme.radii.panel)
-            .scaleEffect(shown || Motion.reduce ? 1 : 0.96)
-            .opacity(shown ? 1 : 0)
         }
-        .onAppear { animate(.base) { shown = true } }
+        .padding(theme.spacing.xl)
+        .frame(width: 440)
+        .surface(theme, radius: theme.radii.panel)
+        .onAppear { cancelFocused = true }
     }
 
     private func kind(_ role: ConfirmRequest.Button.Role) -> ButtonKind {
@@ -477,7 +503,8 @@ struct ConfirmDialog: View {
     }
 
     private func close(_ button: ConfirmRequest.Button?) {
-        app.confirm = nil
+        guard app.confirmations[host]?.id == request.id else { return }
+        animate(.base) { app.confirmations[host] = nil }
         button?.run()
     }
 }

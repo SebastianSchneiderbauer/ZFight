@@ -35,6 +35,7 @@ struct Root<Content: View>: View {
     }
 }
 
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     @MainActor lazy var app = AppModel()
     @MainActor lazy var canvas = CanvasState()
@@ -135,7 +136,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let plain = event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting([.capsLock, .numericPad, .function]).isEmpty
             switch event.keyCode {
             case 49 where plain: // Space
-                guard let s = app.session, app.confirm == nil else { return event }
+                guard let s = app.session, app.confirmations[.main] == nil else { return event }
                 if event.type == .keyDown {
                     if !event.isARepeat, !s.showOriginal { s.showOriginal = true }
                 } else {
@@ -143,7 +144,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
                 return nil
             case 53 where event.type == .keyDown: // Esc
-                if app.confirm != nil { return event }
+                if app.confirmations[.main] != nil { return event }
                 if app.consent != nil { app.declineDownload(); return nil }
                 if app.session?.job != nil { app.cancelJob(); return nil }
                 if app.session?.parallax == true { animate(.base) { app.session?.parallax = false }; return nil }

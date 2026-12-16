@@ -57,8 +57,19 @@ final class AppModel {
     var session: Session?
     var toasts: [Toast] = []
     var consent: ConsentRequest?
-    var confirm: ConfirmRequest?
+    enum Host { case main, settings }
+    @ObservationIgnored weak var settingsWindow: NSWindow?
+    var confirmations: [Host: ConfirmRequest] = [:]
     var confirmToggle = false
+
+    /// Capture the requesting window once. A later focus change must never move a dialog.
+    func present(_ request: ConfirmRequest, in host: Host? = nil) {
+        let target = host ?? (settingsWindow?.isKeyWindow == true ? .settings : .main)
+        guard confirmations[target] == nil else { return }
+        confirmToggle = request.toggle?.value ?? confirmToggle
+        animate(.base) { confirmations[target] = request }
+    }
+
     var isLoadingImage = false
     var mainWindowIsKey = true
     /// A view that just received a result hops once.
@@ -142,14 +153,14 @@ final class AppModel {
     private func guardUnexported(then title: String, _ action: @escaping () -> Void) {
         guard let s = session, s.hasUnexportedResults else { action(); return }
         let kinds = s.availableOutputs.intersection(s.unexportedSet).map(\.title).sorted().joined(separator: ", ")
-        confirm = ConfirmRequest(
+        present(ConfirmRequest(
             title: title,
             message: "These results from “\(s.image.name)” haven’t been exported: \(kinds.lowercased()). They’ll be lost.",
             buttons: [
                 .init(title: "Cancel", role: .cancel) {},
                 .init(title: "Export all…", role: .normal) { [weak self] in self?.exportAll(then: action) },
                 .init(title: "Discard results", role: .destructive, run: action),
-            ])
+            ]))
     }
 
     // MARK: Running tools
@@ -430,7 +441,7 @@ final class AppModel {
             return true
         } ?? false
         if running {
-            confirm = ConfirmRequest(
+            present(ConfirmRequest(
                 title: "Cancel the running job?",
                 message: "A model is running. Unloading stops it first.",
                 buttons: [
@@ -440,7 +451,7 @@ final class AppModel {
                         self?.runtime.unloadAll()
                         self?.show(Toast(kind: .info, message: "All models unloaded"))
                     },
-                ])
+                ]))
             return
         }
         let had = !runtime.loaded.isEmpty
@@ -450,7 +461,7 @@ final class AppModel {
 
     func unload(_ id: String) {
         if let busy = runtime.loaded.first(where: { $0.id == id }), busy.busy {
-            confirm = ConfirmRequest(
+            present(ConfirmRequest(
                 title: "Cancel the running job?",
                 message: "\(busy.name) is running. Unloading stops it first.",
                 buttons: [
@@ -459,7 +470,7 @@ final class AppModel {
                         self?.cancelJob()
                         self?.runtime.unload(id)
                     },
-                ])
+                ]))
             return
         }
         runtime.unload(id)
@@ -473,15 +484,14 @@ final class AppModel {
     // MARK: Uninstall
 
     func uninstall() {
-        confirmToggle = true
-        confirm = ConfirmRequest(
+        present(ConfirmRequest(
             title: "Uninstall ZFight?",
             message: "ZFight moves itself to the Trash and quits. Your images and exported files aren’t touched.",
             buttons: [
                 .init(title: "Cancel", role: .cancel) {},
                 .init(title: "Uninstall", role: .destructive) { [weak self] in self?.performUninstall() },
             ],
-            toggle: ("Also remove downloaded models and settings (\(Format.bytes(store.totalInstalledBytes)))", true))
+            toggle: ("Also remove downloaded models and settings (\(Format.bytes(store.totalInstalledBytes)))", true)))
     }
 
     private func performUninstall() {

@@ -40,19 +40,13 @@ struct MainView: View {
                 .frame(maxHeight: .infinity, alignment: .bottom)
                 .padding(.bottom, 20)
                 .padding(.trailing, panelOpen ? theme.layout.panelWidth : 0)
-
-            if let confirm = app.confirm {
-                ConfirmDialog(request: confirm)
-                    .transition(.opacity)
-                    .zIndex(10)
-            }
         }
         .frame(minWidth: 760, minHeight: 520)
         .onDrop(of: [.fileURL], isTargeted: $dropTargeted) { providers in
             handleDrop(providers)
         }
         .animation(Motion.base, value: dropTargeted)
-        .animation(Motion.base, value: app.confirm?.id)
+        .confirmations(in: .main)
     }
 
     private func handleDrop(_ providers: [NSItemProvider]) -> Bool {
