@@ -7,7 +7,7 @@
 **Cutouts and depth maps, on your Mac.**
 
 Drop in an image to remove its background or generate a depth map.<br>
-Everything runs locally on Apple Silicon. Your images never leave the machine.
+Everything runs locally on Apple Silicon. Your images never leave your machine.
 
 ![macOS 15+](https://img.shields.io/badge/macOS-15%2B-111?style=flat-square&logo=apple)
 ![Apple Silicon](https://img.shields.io/badge/Apple%20Silicon-only-111?style=flat-square)
