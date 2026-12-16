@@ -6,6 +6,15 @@ struct TopBar: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
+        GeometryReader { geo in
+            bar(maxTitleWidth: geo.size.width / 2 - theme.layout.trafficLightInset
+                - theme.layout.panelWidth / 2 - theme.spacing.l)
+        }
+        .frame(height: theme.layout.topBar)
+        .ignoresSafeArea()
+    }
+
+    private func bar(maxTitleWidth: CGFloat) -> some View {
         HStack(spacing: theme.spacing.m) {
             Color.clear.frame(width: theme.layout.trafficLightInset - theme.spacing.m, height: 1)
 
@@ -17,10 +26,13 @@ struct TopBar: View {
                         .lineLimit(1)
                         .truncationMode(.middle)
                     Text(sizeLabel(s))
+                        .lineLimit(1)
+                        .help(sizeLabel(s))
                         .font(theme.font(.caption))
                         .foregroundStyle(theme.colors.textTertiary)
                 }
                 .frame(maxWidth: 220, alignment: .leading)
+                .frame(maxWidth: maxTitleWidth, alignment: .leading)
                 .transition(Motion.presence(from: .leading))
             } else {
                 Text("ZFight")

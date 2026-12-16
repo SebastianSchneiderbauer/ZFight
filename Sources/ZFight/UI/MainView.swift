@@ -77,15 +77,15 @@ struct CanvasArea: View {
         ZStack {
             CanvasView(session: session)
 
-            if session.compare == .split, session.view != .original, session.hasResult(session.view), !session.showOriginal,
-               !(session.parallax && session.view == .depth) {
+            if session.activeCompare == .split {
                 SplitHandle(session: session)
             }
-            if session.compare == .sideBySide, session.view != .original, session.hasResult(session.view) {
-                SideBySideLabels()
+            if session.activeCompare == .sideBySide {
+                SideBySideLabels().transition(.opacity)
             }
 
-            if let probe = canvas.probe, let value = probe.value, session.job == nil {
+            if let probe = canvas.probe, let value = probe.value, session.job == nil, !session.showOriginal,
+               session.view != .original, !(session.view == .depth && session.parallax) {
                 ProbeTag(probe: probe, value: value, view: session.view)
             }
 
@@ -119,6 +119,10 @@ struct CanvasArea: View {
             }
             .padding(14)
         }
+        .clipped()
+        .animation(Motion.base, value: session.activeCompare)
+        .onChange(of: session.view) { canvas.probe = nil }
+        .onChange(of: session.activeCompare) { canvas.probe = nil }
         .animation(Motion.base, value: session.job?.id)
         .animation(Motion.base, value: app.consent?.id)
         .animation(Motion.base, value: session.hasResult(session.view))
@@ -131,20 +135,24 @@ struct SideBySideLabels: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
-            label("Original", rect: canvas.secondaryRect)
-            label("Result", rect: canvas.imageRect)
+        GeometryReader { geo in
+            let top = theme.layout.topBar + theme.spacing.l
+            let y = max(top, min(geo.size.height / 2, canvas.imageRect.minY - theme.spacing.l))
+            HStack(spacing: 0) {
+                label("Original")
+                label("Result")
+            }
+            .position(x: geo.size.width / 2, y: y)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .allowsHitTesting(false)
     }
 
-    private func label(_ text: String, rect: CGRect) -> some View {
+    private func label(_ text: String) -> some View {
         Text(text)
             .font(theme.font(.caption))
             .foregroundStyle(theme.colors.textSecondary)
-            .padding(.horizontal, 8).padding(.vertical, 3)
-            .surface(theme, radius: 8)
-            .position(x: rect.midX, y: max(rect.minY - 16, 60))
+            .padding(.horizontal, theme.spacing.s).padding(.vertical, theme.spacing.xs)
+            .surface(theme, radius: theme.radii.chip)
+            .frame(maxWidth: .infinity)
     }
 }

@@ -79,10 +79,17 @@ final class Session {
     let image: LoadedImage
 
     var view: ViewKind = .original
-    var compare: CompareMode = .off
+    var compare: CompareMode = .off {
+        didSet { if compare != .off && parallax { parallax = false } }
+    }
+    var activeCompare: CompareMode {
+        view != .original && hasResult(view) && !showOriginal ? compare : .off
+    }
     var split: Double = 0.5
     var showOriginal = false
-    var parallax = false
+    var parallax = false {
+        didSet { if parallax && compare != .off { compare = .off } }
+    }
     var background: BackgroundPreview = .checkerboard
     var backgroundImage: CIImage?
 

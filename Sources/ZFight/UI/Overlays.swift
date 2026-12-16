@@ -10,36 +10,48 @@ struct SplitHandle: View {
 
     var body: some View {
         let r = canvas.imageRect
-        let x = r.minX + r.width * session.split
-        ZStack {
-            Rectangle().fill(Color.white.opacity(0.9))
-                .frame(width: 1.5, height: r.height)
-                .shadow(color: .black.opacity(0.4), radius: 2)
-                .position(x: x, y: r.midY)
-            Circle().fill(.ultraThinMaterial)
-                .overlay(Circle().fill(Color.white.opacity(0.85)))
-                .overlay(Image(systemName: "arrow.left.and.right").font(.system(size: 10, weight: .bold)).foregroundStyle(.black.opacity(0.7)))
-                .frame(width: 28, height: 28)
-                .scaleEffect(dragging ? 1.12 : 1)
-                .shadow(color: .black.opacity(0.3), radius: 4, y: 1)
-                .position(x: x, y: r.midY)
-                .gesture(DragGesture(coordinateSpace: .named("canvasOverlay"))
-                    .onChanged { g in
-                        dragging = true
-                        session.split = ((g.location.x - r.minX) / max(1, r.width)).clamped(0, 1)
-                    }
-                    .onEnded { _ in dragging = false })
-                .onHover { inside in if inside { NSCursor.resizeLeftRight.push() } else { NSCursor.pop() } }
-            // Labels sit just above the image, quiet.
-            Text("Original").font(theme.font(.caption)).foregroundStyle(.white.opacity(0.9))
-                .padding(.horizontal, 6).padding(.vertical, 2)
-                .background(Capsule().fill(.black.opacity(0.35)))
-                .position(x: max(r.minX + 36, x - 40), y: r.minY + 16)
-                .opacity(session.split > 0.12 ? 1 : 0)
+        GeometryReader { geo in
+            let inset = theme.spacing.l
+            let top = theme.layout.topBar
+            let limit = geo.size.width - inset
+            let x = (r.minX + r.width * session.split).clamped(inset, limit)
+            let y = r.midY.clamped(top + inset, geo.size.height - inset)
+            let visible = r.intersection(CGRect(origin: .zero, size: geo.size))
+            let c = theme.colors
+            if !visible.isNull {
+                Rectangle().fill(c.knob.opacity(0.9))
+                    .frame(width: 1.5, height: visible.height)
+                    .shadow(color: c.ink.opacity(0.4), radius: 2)
+                    .position(x: r.minX + r.width * session.split, y: visible.midY)
+                Circle().fill(c.surfaceRaised)
+                    .overlay(Image(systemName: "arrow.left.and.right")
+                        .font(theme.font(.caption)).foregroundStyle(c.textPrimary))
+                    .frame(width: 28, height: 28)
+                    .scaleEffect(dragging && !Motion.reduce ? 1.12 : 1)
+                    .animation(Motion.snap, value: dragging)
+                    .shadow(color: c.shadow, radius: theme.spacing.xs, y: 1)
+                    .position(x: x, y: y)
+                Text("Original").font(theme.font(.caption)).foregroundStyle(c.textPrimary)
+                    .padding(.horizontal, theme.spacing.s).padding(.vertical, theme.spacing.xxs)
+                    .background(Capsule().fill(c.surfaceRaised))
+                    .position(x: x - theme.spacing.xxl, y: max(top, visible.minY) + inset)
+                    .opacity(x - visible.minX > theme.spacing.xxl * 2 ? 1 : 0)
+                    .animation(Motion.snap, value: x - visible.minX > theme.spacing.xxl * 2)
+                    .allowsHitTesting(false)
+                Color.clear
+                    .frame(width: theme.spacing.xl, height: max(visible.height, inset * 2))
+                    .contentShape(Rectangle())
+                    .position(x: x, y: visible.midY)
+                    .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .named("canvasOverlay"))
+                        .onChanged { g in
+                            dragging = true
+                            session.split = ((g.location.x - r.minX) / max(1, r.width)).clamped(0, 1)
+                        }
+                        .onEnded { _ in dragging = false })
+                    .onHover { inside in if inside { NSCursor.resizeLeftRight.push() } else { NSCursor.pop() } }
+            }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .coordinateSpace(name: "canvasOverlay")
-        .animation(Motion.snap, value: dragging)
         .transition(.opacity)
         .accessibilityElement()
         .accessibilityLabel("Compare divider")
@@ -60,16 +72,19 @@ struct ProbeTag: View {
 
     var body: some View {
         let label = view == .depth ? "Depth" : "Alpha"
-        HStack(spacing: 6) {
-            Text(label).foregroundStyle(theme.colors.textTertiary)
-            Text(String(format: "%.3f", value)).foregroundStyle(theme.colors.textPrimary)
-            Text("\(Int((value * 255).rounded()))").foregroundStyle(theme.colors.textTertiary)
+        GeometryReader { geo in
+            HStack(spacing: theme.spacing.xs) {
+                Text(label).foregroundStyle(theme.colors.textTertiary)
+                Text(String(format: "%.3f", value)).foregroundStyle(theme.colors.textPrimary)
+                Text("\(Int((value * 255).rounded()))").foregroundStyle(theme.colors.textTertiary)
+            }
+            .font(theme.font(.mono))
+            .padding(.horizontal, theme.spacing.s).padding(.vertical, theme.spacing.xs)
+            .surface(theme, radius: theme.radii.control)
+            .fixedSize()
+            .position(x: (probe.point.x + 64).clamped(72, geo.size.width - 72),
+                      y: min(geo.size.height - theme.spacing.l, probe.point.y + theme.spacing.xl))
         }
-        .font(theme.font(.mono))
-        .padding(.horizontal, 8).padding(.vertical, 4)
-        .surface(theme, radius: 7)
-        .fixedSize()
-        .position(x: probe.point.x + 54, y: probe.point.y + 22)
         .allowsHitTesting(false)
     }
 }

@@ -10,16 +10,27 @@ import MetalKit
 /// redirected. Content changes crossfade; a new result is revealed with a short wipe. While a
 /// model runs, a scan band sweeps over the image. With reduced motion, all of it becomes fades.
 final class CanvasMTKView: MTKView {
-    struct Palette {
-        var canvas = CIColor(red: 0.05, green: 0.05, blue: 0.06)
-        var checkerLight = CIColor(red: 0.23, green: 0.23, blue: 0.24)
-        var checkerDark = CIColor(red: 0.17, green: 0.17, blue: 0.19)
-        var accent = CIColor(red: 0.04, green: 0.52, blue: 1)
+    struct Palette: Equatable {
+        let canvas, checkerLight, checkerDark, accent: CIColor
     }
+
+    private struct Presentation: Equatable {
+        let image: UUID
+        let view: ViewKind
+        let compare: CompareMode
+        let parallax: Bool
+        let palette: Palette
+        let background: BackgroundPreview
+        let colourMap: DepthColorMap
+    }
+
+    private var presentation: Presentation?
+    private lazy var fade = try? FrameFade(device: GPU.device, format: colorPixelFormat)
+    private var fadeCamera = false
 
     // Inputs (set by CanvasView on the main thread)
     weak var session: Session?
-    var palette = Palette() { didSet { requestDraw() } }
+    var palette: Palette!
     var topInset: CGFloat = 0 { didSet { if oldValue != topInset { layoutChanged() } } }
     var state: CanvasState?
     var onDrop: (([URL]) -> Void)?
@@ -34,17 +45,15 @@ final class CanvasMTKView: MTKView {
     private var lastTime: CFTimeInterval = 0
 
     // Content transitions
-    private struct Transition {
-        enum Kind { case crossfade, reveal }
+    private struct Reveal {
         var from: CIImage
-        var kind: Kind
         var start: CFTimeInterval
         var duration: Double
     }
     private var contentKey = ""
     private var rawKey = ""
     private var lastContent: CIImage?
-    private var transition: Transition?
+    private var transition: Reveal?
     private var jobStart: CFTimeInterval?
 
     // Parallax
@@ -112,7 +121,7 @@ final class CanvasMTKView: MTKView {
 
     private var backing: CGFloat { window?.backingScaleFactor ?? 2 }
     private var imageSize: CGSize { session?.image.workingSize ?? CGSize(width: 1, height: 1) }
-    private var sideBySide: Bool { session?.compare == .sideBySide && session?.view != .original }
+    private var sideBySide: Bool { session?.activeCompare == .sideBySide }
 
     /// The drawable area the image fits into (excluding the top bar), in drawable pixels, y up.
     private var contentArea: CGRect {
@@ -171,7 +180,8 @@ final class CanvasMTKView: MTKView {
     /// Zooms keeping the image point under `anchor` (drawable pixels) where it is.
     private func zoom(by factor: Double, around anchor: CGPoint, token: MotionToken) {
         let newZoom = (zoom.target * factor).clamped(minZoom, maxZoom)
-        let center = paneCenters()[0]
+        let centers = paneCenters()
+        let center = centers[anchor.x > contentArea.midX ? centers.count - 1 : 0]
         let ix = (anchor.x - center.x) / zoom.target + cx.target
         let iy = (anchor.y - center.y) / zoom.target + cy.target
         let nx = ix - (anchor.x - center.x) / newZoom
@@ -182,11 +192,12 @@ final class CanvasMTKView: MTKView {
 
     private func retarget(zoom z: Double, x: Double, y: Double, animated: Bool, token: MotionToken) {
         let (bx, by) = clampCenter(x, y, zoom: z)
-        if animated {
+        if animated && !Motion.reduce {
             zoom.use(token); cx.use(token); cy.use(token)
             zoom.target = z; cx.target = bx; cy.target = by
             setAnimating(true)
         } else {
+            if animated && token == .spatial { fadeCamera = true }
             zoom.set(z); cx.set(bx); cy.set(by)
             requestDraw()
         }
@@ -211,10 +222,24 @@ final class CanvasMTKView: MTKView {
         lastTime = now
         let reduced = Motion.reduce
 
+        guard palette != nil else { return }
         guard let session else {
             clear()
             setAnimating(false)
             return
+        }
+        let parallaxOn = session.parallax && session.view == .depth && session.depthRaw != nil && !session.showOriginal
+        let next = Presentation(image: session.image.id, view: session.showOriginal ? .original : session.view,
+                                compare: session.activeCompare, parallax: parallaxOn, palette: palette,
+                                background: session.background, colourMap: session.depthOptions.colorMap)
+        let changed = next != presentation || fadeCamera
+        fadeCamera = false
+        if presentation?.compare != next.compare && (presentation?.compare == .sideBySide || sideBySide), fitMode {
+            fit(animated: false)
+        }
+        if presentation?.parallax != parallaxOn || reduced {
+            tiltX.set(0)
+            tiltY.set(0)
         }
         if imageID != session.image.id {
             imageID = session.image.id
@@ -235,8 +260,17 @@ final class CanvasMTKView: MTKView {
         let full = CGRect(origin: .zero, size: drawableSize)
         var animating = !(zoom.isSettled && cx.isSettled && cy.isSettled)
 
-        let parallaxOn = session.parallax && session.view == .depth && session.depthRaw != nil && !session.showOriginal
-            && session.compare == .off
+        func present() {
+            presentation = next
+            if fade?.composite(drawable.texture, in: cb, changed: changed, now: now) == true {
+                animating = true
+            }
+            cb.present(drawable)
+            cb.commit()
+            publishGeometry()
+            setAnimating(animating)
+        }
+
         if parallaxOn {
             if parallax == nil { parallax = try? ParallaxRenderer(device: GPU.device, pixelFormat: colorPixelFormat) }
             if let parallax {
@@ -245,16 +279,13 @@ final class CanvasMTKView: MTKView {
                                 imageRect: rect, tilt: CGPoint(x: tiltX.value, y: tiltY.value),
                                 background: palette.canvas, contentHeight: drawableSize.height)
                 animating = animating || !(tiltX.isSettled && tiltY.isSettled)
-                cb.present(drawable)
-                cb.commit()
-                publishGeometry()
-                setAnimating(animating)
+                present()
                 return
             }
         }
 
         // 1. The content for the current view, in image space, with transitions.
-        let content = currentContent(session, now: now, reduced: reduced, animating: &animating)
+        let content = currentContent(session, now: now, reduced: reduced, changed: changed, animating: &animating)
 
         // 2. Place each pane.
         var out = CIImage(color: palette.canvas).cropped(to: full)
@@ -271,7 +302,7 @@ final class CanvasMTKView: MTKView {
             } else {
                 paneImage = backdrop(session, transform: t, imageRect: imageRect)
                     .map { sample(content).transformed(by: t).composited(over: $0) } ?? sample(content).transformed(by: t)
-                if session.compare == .split, session.view != .original, !session.showOriginal {
+                if session.activeCompare == .split {
                     let splitX = imageRect.minX + imageRect.width * session.split
                     let before = sample(session.image.ciImage).transformed(by: t)
                         .cropped(to: CGRect(x: -1e6, y: -1e6, width: splitX + 1e6, height: 2e6))
@@ -289,11 +320,7 @@ final class CanvasMTKView: MTKView {
         destination.isFlipped = true
         destination.colorSpace = GPU.srgb
         _ = try? GPU.context.startTask(toRender: out, from: full, to: destination, at: .zero)
-        cb.present(drawable)
-        cb.commit()
-
-        publishGeometry()
-        setAnimating(animating)
+        present()
     }
 
     private func clear() {
@@ -315,7 +342,7 @@ final class CanvasMTKView: MTKView {
 
     /// The image-space picture for the current view. Views without a result show the original,
     /// dimmed slightly, under a one-click button drawn by SwiftUI.
-    private func currentContent(_ s: Session, now: CFTimeInterval, reduced: Bool, animating: inout Bool) -> CIImage {
+    private func currentContent(_ s: Session, now: CFTimeInterval, reduced: Bool, changed: Bool, animating: inout Bool) -> CIImage {
         let view = s.showOriginal ? .original : s.view
         let image = s.display(view) ?? Processing.affine(s.image.ciImage, scale: 0.55, bias: 0)
         let raw: String
@@ -325,11 +352,11 @@ final class CanvasMTKView: MTKView {
         case .depth: raw = s.depthRaw.map { "d\(ObjectIdentifier($0).hashValue)" } ?? "none"
         }
         let key = "\(view.rawValue)"
-        if let previous = lastContent, key != contentKey || raw != rawKey {
-            let isNewResult = key == contentKey && raw != rawKey && raw != "none"
-            let m = Motion.file
-            transition = Transition(from: previous, kind: isNewResult && !reduced ? .reveal : .crossfade,
-                                    start: now, duration: isNewResult ? m.reveal : m.crossfade)
+        if changed {
+            transition = nil
+        } else if let previous = lastContent, key == contentKey, raw != rawKey, raw != "none" {
+            transition = Reveal(from: previous, start: now,
+                                duration: reduced ? Motion.file.base.reducedFade : Motion.file.reveal)
         }
         contentKey = key
         rawKey = raw
@@ -340,14 +367,13 @@ final class CanvasMTKView: MTKView {
         if p >= 1 { transition = nil; return image }
         animating = true
         let eased = 1 - pow(1 - p, 3)
-        switch tr.kind {
-        case .crossfade:
+        if reduced {
             let f = CIFilter.dissolveTransition()
             f.inputImage = tr.from
             f.targetImage = image
             f.time = Float(eased)
             return f.outputImage ?? image
-        case .reveal:
+        } else {
             // A soft edge sweeps from top to bottom, following the scan band's direction.
             let h = imageSize.height
             let band = h * 0.18
@@ -412,7 +438,7 @@ final class CanvasMTKView: MTKView {
             let dim = CIImage(color: CIColor(red: 0, green: 0, blue: 0, alpha: 0.12 + 0.1 * breathe)).cropped(to: rect)
             return dim.composited(over: image)
         }
-        let fadeIn = min(1, elapsed / 0.25)
+        let fadeIn = min(1, elapsed / m.base.response)
         let dim = CIImage(color: CIColor(red: 0, green: 0, blue: 0, alpha: 0.18 * fadeIn)).cropped(to: rect)
         let phase = (elapsed / m.scanPeriod).truncatingRemainder(dividingBy: 1)
         let band = max(rect.height * 0.22, 40)
@@ -546,7 +572,7 @@ final class CanvasMTKView: MTKView {
         guard let session, let state else { return }
         let p = drawablePoint(event)
         // Parallax follows the pointer on a spring.
-        if session.parallax && session.view == .depth {
+        if session.parallax && session.view == .depth && !Motion.reduce {
             let a = contentArea
             tiltX.target = Double((p.x - a.midX) / a.width).clamped(-0.5, 0.5) * 2
             tiltY.target = Double((p.y - a.midY) / a.height).clamped(-0.5, 0.5) * -2
