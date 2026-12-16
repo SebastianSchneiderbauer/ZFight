@@ -39,6 +39,9 @@ open dist/ZFight.app
 
 ## Design rules (these apply to every change)
 
+Use the `apple-design` skill for all of this work and run its "before saying done" checklist. The rules
+below are how it applies to this project.
+
 - **Motion:** use only the three springs in `Motion` (`snap` ~150 ms, `base` ~250 ms, `spatial`
   ~400 ms). Don't tune timing per component.
 - **Nothing pops:**
