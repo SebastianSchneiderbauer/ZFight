@@ -118,15 +118,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         w.titleVisibility = .hidden
         w.titlebarAppearsTransparent = true
         w.isMovableByWindowBackground = false
-        w.minSize = NSSize(width: 760, height: 520)
         w.isReleasedWhenClosed = false
         w.tabbingMode = .disallowed
         w.collectionBehavior.insert(.fullScreenPrimary)
-        // AppKit owns the outer minimum. A second constraint from the hosting
-        // view would add the transparent title bar's safe area to that height.
+        // Hosting directly as the content view lets SwiftUI reset the window
+        // minimum. Keep the outer size in AppKit, including the title bar.
         let host = NSHostingView(rootView: Root(app: app, content: MainView()).environment(canvas))
         host.sizingOptions = []
-        w.contentView = host
+        let container = NSView(frame: w.contentView?.bounds ?? .zero)
+        host.frame = container.bounds
+        host.autoresizingMask = [.width, .height]
+        container.addSubview(host)
+        w.contentView = container
+        w.minSize = NSSize(width: 760, height: 520)
         if !w.setFrameUsingName("ZFightMain") { w.center() }
         w.setFrameAutosaveName("ZFightMain")
         window = w
