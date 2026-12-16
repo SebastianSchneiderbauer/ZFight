@@ -51,9 +51,36 @@ enum Motion {
         return t
     }
 
+    /// The outgoing section is invisible by the midpoint of the incoming spring.
+    /// Both halves derive from the same progress so reversal needs no delayed work.
+    static func section(distance: CGFloat) -> AnyTransition {
+        if reduce { return .opacity }
+        let visible = SectionPhase(progress: 1, distance: distance)
+        return .asymmetric(
+            insertion: .modifier(active: SectionPhase(progress: 0, distance: distance), identity: visible),
+            removal: .modifier(active: SectionPhase(progress: 0, distance: 0),
+                               identity: SectionPhase(progress: 1, distance: 0)))
+    }
+
     /// Re-reads the system setting; called when accessibility options change.
     static func refresh() {
         reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    }
+}
+
+private struct SectionPhase: ViewModifier, Animatable {
+    var progress: Double
+    let distance: CGFloat
+
+    var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .opacity((2 * progress - 1).clamped(0, 1))
+            .offset(y: distance * (1 - progress))
     }
 }
 

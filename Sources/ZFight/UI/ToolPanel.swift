@@ -25,9 +25,7 @@ struct ToolPanel: View {
             .padding(.top, theme.layout.topBar + theme.spacing.l)
             .padding(.bottom, theme.spacing.xl)
             .id(session.view.tool)
-            .transition(Motion.reduce ? .opacity : .asymmetric(
-                insertion: .opacity.combined(with: .offset(y: 6)),
-                removal: .opacity.animation(.easeOut(duration: 0.08))))
+            .transition(Motion.section(distance: theme.spacing.s))
         }
         .scrollIndicators(.never)
         .background {
