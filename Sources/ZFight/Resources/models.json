@@ -1,0 +1,236 @@
+{
+  "version": 1,
+  "models": [
+    {
+      "id": "birefnet-lite",
+      "tool": "cutout",
+      "quality": "fast",
+      "name": "BiRefNet Lite",
+      "repo": "getcay/birefnet-lite-coreml",
+      "package": "BiRefNetLite-1024-FP16Compute-FP32IO.mlpackage",
+      "licence": "MIT",
+      "nonCommercial": false,
+      "inputSize": 1024,
+      "inputName": "image",
+      "outputName": "mask_logits",
+      "inputKind": "nchwFloat",
+      "normalization": "imagenet",
+      "computeUnits": "all",
+      "runSeconds": 2,
+      "files": [
+        {
+          "path": "BiRefNetLite-1024-FP16Compute-FP32IO.mlpackage/Data/com.apple.CoreML/model.mlmodel",
+          "url": "https://huggingface.co/getcay/birefnet-lite-coreml/resolve/main/BiRefNetLite-1024-FP16Compute-FP32IO.mlpackage/Data/com.apple.CoreML/model.mlmodel",
+          "size": 3287769,
+          "sha256": "7652ec19a5eb62217a2428be416c2bce5103a249afd203d397638e03f1b8a58c"
+        },
+        {
+          "path": "BiRefNetLite-1024-FP16Compute-FP32IO.mlpackage/Data/com.apple.CoreML/weights/weight.bin",
+          "url": "https://huggingface.co/getcay/birefnet-lite-coreml/resolve/main/BiRefNetLite-1024-FP16Compute-FP32IO.mlpackage/Data/com.apple.CoreML/weights/weight.bin",
+          "size": 92087344,
+          "sha256": "db2e2a429f5b0f20d2d65f95bfd9517648a977aa73da71e4eaf0a95175312565"
+        },
+        {
+          "path": "BiRefNetLite-1024-FP16Compute-FP32IO.mlpackage/Manifest.json",
+          "url": "https://huggingface.co/getcay/birefnet-lite-coreml/resolve/main/BiRefNetLite-1024-FP16Compute-FP32IO.mlpackage/Manifest.json",
+          "size": 617,
+          "sha256": "c39212792a938d5cf424d40a3159b9dc18900ba03ae2d44f5f3791c172358c78"
+        }
+      ],
+      "bytes": 95375730
+    },
+    {
+      "id": "birefnet",
+      "tool": "cutout",
+      "quality": "balanced",
+      "name": "BiRefNet",
+      "repo": "avencera/birefnet-coreml-gpu",
+      "package": "BiRefNet_1024_fp16.mlpackage",
+      "licence": "MIT",
+      "nonCommercial": false,
+      "inputSize": 1024,
+      "inputName": "image",
+      "outputName": "mask",
+      "inputKind": "nchwFloat",
+      "normalization": "imagenet",
+      "computeUnits": "cpuAndGPU",
+      "runSeconds": 6,
+      "files": [
+        {
+          "path": "BiRefNet_1024_fp16.mlpackage/Data/com.apple.CoreML/model.mlmodel",
+          "url": "https://huggingface.co/avencera/birefnet-coreml-gpu/resolve/main/BiRefNet_1024_fp16.mlpackage/Data/com.apple.CoreML/model.mlmodel",
+          "size": 3386367,
+          "sha256": "ac7298614fbc0af03f675f166b878feb371827732ec2219a426636c0e50b449e"
+        },
+        {
+          "path": "BiRefNet_1024_fp16.mlpackage/Data/com.apple.CoreML/weights/weight.bin",
+          "url": "https://huggingface.co/avencera/birefnet-coreml-gpu/resolve/main/BiRefNet_1024_fp16.mlpackage/Data/com.apple.CoreML/weights/weight.bin",
+          "size": 492760224,
+          "sha256": "b3c815201e41044b3fec8d7a9dd68cd0844e670ee0157cac5c92c326d9db7d1d"
+        },
+        {
+          "path": "BiRefNet_1024_fp16.mlpackage/Manifest.json",
+          "url": "https://huggingface.co/avencera/birefnet-coreml-gpu/resolve/main/BiRefNet_1024_fp16.mlpackage/Manifest.json",
+          "size": 617,
+          "sha256": "0f522249c250021c824e3599fe9dd828eb6aec08f975c63baa6a2c34fa5e9a13"
+        }
+      ],
+      "bytes": 496147208
+    },
+    {
+      "id": "rmbg-2",
+      "tool": "cutout",
+      "quality": "best",
+      "name": "RMBG 2.0",
+      "repo": "VincentGOURBIN/RMBG-2-CoreML",
+      "package": "RMBG-2-native-int8.mlpackage",
+      "licence": "CC BY-NC 4.0",
+      "nonCommercial": true,
+      "inputSize": 1024,
+      "inputName": "input",
+      "outputName": "output_3",
+      "inputKind": "nchwFloat",
+      "normalization": "imagenet",
+      "computeUnits": "cpuAndGPU",
+      "runSeconds": 8,
+      "files": [
+        {
+          "path": "RMBG-2-native-int8.mlpackage/Data/com.apple.CoreML/model.mlmodel",
+          "url": "https://huggingface.co/VincentGOURBIN/RMBG-2-CoreML/resolve/main/RMBG-2-native-int8.mlpackage/Data/com.apple.CoreML/model.mlmodel",
+          "size": 3252446,
+          "sha256": "ef6031ea7ef7c8ae91217a74606208db7c82ec5adca112c5224db9ebe021947c"
+        },
+        {
+          "path": "RMBG-2-native-int8.mlpackage/Data/com.apple.CoreML/weights/weight.bin",
+          "url": "https://huggingface.co/VincentGOURBIN/RMBG-2-CoreML/resolve/main/RMBG-2-native-int8.mlpackage/Data/com.apple.CoreML/weights/weight.bin",
+          "size": 241333920,
+          "sha256": "d85cd30f732009782edd92614b1f0a740a82af5ca42191fde802dff466925467"
+        },
+        {
+          "path": "RMBG-2-native-int8.mlpackage/Manifest.json",
+          "url": "https://huggingface.co/VincentGOURBIN/RMBG-2-CoreML/resolve/main/RMBG-2-native-int8.mlpackage/Manifest.json",
+          "size": 617,
+          "sha256": "ddba5ce622c8765145f039acb95ec28d92265bc111397b444d109fb01ac6c9dd"
+        }
+      ],
+      "bytes": 244586983
+    },
+    {
+      "id": "depth-anything-v2-small",
+      "tool": "depth",
+      "quality": "fast",
+      "name": "Depth Anything V2 Small",
+      "repo": "apple/coreml-depth-anything-v2-small",
+      "package": "DepthAnythingV2SmallF16.mlpackage",
+      "licence": "Apache 2.0",
+      "nonCommercial": false,
+      "inputSize": 518,
+      "inputName": "image",
+      "outputName": "depth",
+      "inputKind": "image",
+      "normalization": "none",
+      "output": "inverseDepth",
+      "computeUnits": "all",
+      "runSeconds": 1,
+      "files": [
+        {
+          "path": "DepthAnythingV2SmallF16.mlpackage/Data/com.apple.CoreML/model.mlmodel",
+          "url": "https://huggingface.co/apple/coreml-depth-anything-v2-small/resolve/main/DepthAnythingV2SmallF16.mlpackage/Data/com.apple.CoreML/model.mlmodel",
+          "size": 399433,
+          "sha256": "44ac97a3efcfd52113183fb2862ff59cd0368e9ec2e30a90a54980dd11407042"
+        },
+        {
+          "path": "DepthAnythingV2SmallF16.mlpackage/Data/com.apple.CoreML/weights/weight.bin",
+          "url": "https://huggingface.co/apple/coreml-depth-anything-v2-small/resolve/main/DepthAnythingV2SmallF16.mlpackage/Data/com.apple.CoreML/weights/weight.bin",
+          "size": 49419072,
+          "sha256": "fa60d9b6a155734f59029ebb882fd54e549bfaee3539c1a9cbd2cbbab64a0fed"
+        },
+        {
+          "path": "DepthAnythingV2SmallF16.mlpackage/Manifest.json",
+          "url": "https://huggingface.co/apple/coreml-depth-anything-v2-small/resolve/main/DepthAnythingV2SmallF16.mlpackage/Manifest.json",
+          "size": 617,
+          "sha256": "2883ae290c48fe916dc5ececac03a7d847fa277165a49ef5652fa1d2b9cb55f7"
+        }
+      ],
+      "bytes": 49819122
+    },
+    {
+      "id": "depth-anything-3-base",
+      "tool": "depth",
+      "quality": "balanced",
+      "name": "Depth Anything 3 Base",
+      "repo": "mlboydaisuke/Depth-Anything-3-Base-CoreML",
+      "package": "DepthAnythingV3_base_504.mlpackage",
+      "licence": "Apache 2.0",
+      "nonCommercial": false,
+      "inputSize": 504,
+      "inputName": "image",
+      "outputName": "depth",
+      "inputKind": "image",
+      "normalization": "none",
+      "output": "depth",
+      "computeUnits": "all",
+      "runSeconds": 4,
+      "files": [
+        {
+          "path": "DepthAnythingV3_base_504.mlpackage/Data/com.apple.CoreML/model.mlmodel",
+          "url": "https://huggingface.co/mlboydaisuke/Depth-Anything-3-Base-CoreML/resolve/main/DepthAnythingV3_base_504.mlpackage/Data/com.apple.CoreML/model.mlmodel",
+          "size": 317533,
+          "sha256": "1e7e0943bae1c2cd8c58c6d8968f57f7a451b34f152104f80101f1aea535c233"
+        },
+        {
+          "path": "DepthAnythingV3_base_504.mlpackage/Data/com.apple.CoreML/weights/weight.bin",
+          "url": "https://huggingface.co/mlboydaisuke/Depth-Anything-3-Base-CoreML/resolve/main/DepthAnythingV3_base_504.mlpackage/Data/com.apple.CoreML/weights/weight.bin",
+          "size": 233223744,
+          "sha256": "7823e9552eef8dff710bb9c51f7b5b7cdbc4c7bd7e06b1a434369f5e8bef1c8b"
+        },
+        {
+          "path": "DepthAnythingV3_base_504.mlpackage/Manifest.json",
+          "url": "https://huggingface.co/mlboydaisuke/Depth-Anything-3-Base-CoreML/resolve/main/DepthAnythingV3_base_504.mlpackage/Manifest.json",
+          "size": 617,
+          "sha256": "20b752a53baf0102afce370e2b39288a8d98ebe24c095e987e90fc61542e58a7"
+        }
+      ],
+      "bytes": 233541894
+    },
+    {
+      "id": "depth-pro",
+      "tool": "depth",
+      "quality": "best",
+      "name": "Depth Pro",
+      "repo": "coreml-projects/DepthPro-coreml-normalized-inverse-depth",
+      "package": "DepthProNormalizedInverseDepth.mlpackage",
+      "licence": "Apple Sample Code Licence",
+      "nonCommercial": false,
+      "inputSize": 1536,
+      "inputName": "image",
+      "outputName": "normalizedInverseDepth",
+      "inputKind": "image",
+      "normalization": "none",
+      "output": "inverseDepth",
+      "computeUnits": "cpuAndGPU",
+      "runSeconds": 60,
+      "files": [
+        {
+          "path": "DepthProNormalizedInverseDepth.mlpackage/Data/com.apple.CoreML/model.mlmodel",
+          "url": "https://huggingface.co/coreml-projects/DepthPro-coreml-normalized-inverse-depth/resolve/main/DepthProNormalizedInverseDepth.mlpackage/Data/com.apple.CoreML/model.mlmodel",
+          "size": 740951,
+          "sha256": "794639528f72e24d41d07298c45adb9768700d356db323a5387b9fb8a1f24ef3"
+        },
+        {
+          "path": "DepthProNormalizedInverseDepth.mlpackage/Data/com.apple.CoreML/weights/weight.bin",
+          "url": "https://huggingface.co/coreml-projects/DepthPro-coreml-normalized-inverse-depth/resolve/main/DepthProNormalizedInverseDepth.mlpackage/Data/com.apple.CoreML/weights/weight.bin",
+          "size": 1293014720,
+          "sha256": "93de544fafed202ba499c56a993287de7d348f1db020a414cd8ad10ffeb46390"
+        },
+        {
+          "path": "DepthProNormalizedInverseDepth.mlpackage/Manifest.json",
+          "url": "https://huggingface.co/coreml-projects/DepthPro-coreml-normalized-inverse-depth/resolve/main/DepthProNormalizedInverseDepth.mlpackage/Manifest.json",
+          "size": 617,
+          "sha256": "5280df611c566022e4932fe83da53159540ebdeeedf0785e501fea5f8ad2fbf5"
+        }
+      ],
+      "bytes": 1293756288
+    }
+  ]
+}

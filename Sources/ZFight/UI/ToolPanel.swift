@@ -1,0 +1,287 @@
+import AppKit
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// The slim panel on the right. It shows the options for the tool behind the current view;
+/// everything here also works from the keyboard and menus with the panel closed.
+struct ToolPanel: View {
+    let session: Session
+    @Environment(AppModel.self) private var app
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: theme.spacing.xl) {
+                switch session.view.tool {
+                case .none:
+                    OverviewSection(session: session)
+                case .cutout:
+                    CutoutSection(session: session)
+                case .depth:
+                    DepthSection(session: session)
+                }
+            }
+            .padding(.horizontal, theme.spacing.l)
+            .padding(.top, theme.layout.topBar + theme.spacing.l)
+            .padding(.bottom, theme.spacing.xl)
+            .id(session.view.tool)
+            .transition(.opacity)
+        }
+        .scrollIndicators(.never)
+        .background {
+            UnevenRoundedRectangle(topLeadingRadius: theme.radii.panel, bottomLeadingRadius: theme.radii.panel, style: .continuous)
+                .fill(theme.colors.surface)
+                .overlay(alignment: .leading) { theme.colors.hairline.frame(width: 1) }
+                .ignoresSafeArea()
+        }
+        .animation(Motion.base, value: session.view.tool)
+    }
+}
+
+// MARK: - Original view
+
+private struct OverviewSection: View {
+    let session: Session
+    @Environment(AppModel.self) private var app
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: theme.spacing.l) {
+            SectionTitle("Tools")
+            ToolRow(tool: .cutout, key: "B", done: session.cutoutRaw != nil) { app.run(.cutout) }
+            ToolRow(tool: .depth, key: "D", done: session.depthRaw != nil) { app.run(.depth) }
+            Text("Results stay cached while this image is open, so switching views never runs a model again.")
+                .font(theme.font(.caption))
+                .foregroundStyle(theme.colors.textTertiary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+private struct ToolRow: View {
+    let tool: Tool
+    let key: String
+    let done: Bool
+    let action: () -> Void
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        Button(action: action) {
+            HStack {
+                Image(systemName: tool == .cutout ? "person.crop.rectangle" : "square.3.layers.3d.down.right")
+                    .frame(width: 18)
+                Text(done ? "Run \(tool.shortTitle.lowercased()) again" : tool.title)
+                Spacer()
+                KeyCap(key)
+            }
+        }
+        .buttonStyle(ZButtonStyle(kind: done ? .secondary : .primary, fullWidth: true))
+    }
+}
+
+// MARK: - Background removal
+
+private struct CutoutSection: View {
+    let session: Session
+    @Environment(AppModel.self) private var app
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        @Bindable var s = session
+        VStack(alignment: .leading, spacing: theme.spacing.l) {
+            HStack {
+                SectionTitle("Background removal")
+                if let info = session.cutoutInfo { ResultBadge(info: info) }
+            }
+            QualityChip(tool: .cutout, session: session)
+
+            if session.cutoutRaw == nil && session.job?.tool != .cutout {
+                RunButton(tool: .cutout)
+            }
+
+            VStack(alignment: .leading, spacing: theme.spacing.m) {
+                SegmentedControl(items: EdgeMode.allCases.map { ($0, $0.title) }, selection: $s.cutoutOptions.edgeMode, compact: true)
+                ZSlider(title: "Feather", value: $s.cutoutOptions.feather, range: 0...20, step: 0.5, defaultValue: 0,
+                        format: { String(format: "%.1f px", $0) })
+                ZSlider(title: "Shift", value: $s.cutoutOptions.shift, range: -10...10, step: 0.5, defaultValue: 0,
+                        format: { String(format: "%+.1f px", $0) }, ends: ("Shrink", "Grow"))
+                if session.cutoutOptions.edgeMode == .hard {
+                    ZSlider(title: "Threshold", value: $s.cutoutOptions.threshold, range: 0.05...0.95, step: 0.01, defaultValue: 0.5,
+                            format: { String(format: "%.2f", $0) })
+                        .transition(Motion.presence(from: .top, anchor: .top))
+                }
+            }
+            .animation(Motion.base, value: session.cutoutOptions.edgeMode)
+
+            if session.view == .cutout {
+                BackgroundPicker(session: session)
+                    .transition(Motion.presence(from: .top, anchor: .top))
+            }
+        }
+        .animation(Motion.base, value: session.view)
+    }
+}
+
+private struct BackgroundPicker: View {
+    let session: Session
+    @Environment(\.theme) private var theme
+    @ViewState private var color = Color(red: 0.96, green: 0.96, blue: 0.97)
+
+    private enum Choice: String, CaseIterable, Identifiable {
+        case checker, color, blurred, image
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .checker: "Grid"
+            case .color: "Colour"
+            case .blurred: "Blur"
+            case .image: "Image"
+            }
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: theme.spacing.s) {
+            Text("Preview background").font(theme.font(.label)).foregroundStyle(theme.colors.textSecondary)
+            SegmentedControl(items: Choice.allCases.map { ($0, $0.title) },
+                             selection: Binding(get: { current }, set: { choose($0) }), compact: true)
+            if case .color = session.background {
+                ColorPicker("Colour", selection: Binding(get: { color }, set: { color = $0; session.background = .color(NSColor($0).cgColor) }),
+                            supportsOpacity: false)
+                    .font(theme.font(.label))
+                    .foregroundStyle(theme.colors.textSecondary)
+                    .transition(.opacity)
+            }
+            Text("Preview only. Exports keep transparency.")
+                .font(theme.font(.caption)).foregroundStyle(theme.colors.textTertiary)
+        }
+    }
+
+    private var current: Choice {
+        switch session.background {
+        case .checkerboard: .checker
+        case .color: .color
+        case .blurred: .blurred
+        case .image: .image
+        }
+    }
+
+    private func choose(_ c: Choice) {
+        switch c {
+        case .checker: session.background = .checkerboard
+        case .color: session.background = .color(NSColor(color).cgColor)
+        case .blurred: session.background = .blurred
+        case .image:
+            let panel = NSOpenPanel()
+            panel.allowedContentTypes = ImageLoader.supportedTypes
+            panel.message = "Choose a background image to preview behind the cutout"
+            guard panel.runModal() == .OK, let url = panel.url, let img = try? ImageLoader.load(url: url) else { return }
+            session.backgroundImage = img.ciImage
+            session.background = .image(url)
+        }
+    }
+}
+
+// MARK: - Depth
+
+private struct DepthSection: View {
+    let session: Session
+    @Environment(AppModel.self) private var app
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        @Bindable var s = session
+        VStack(alignment: .leading, spacing: theme.spacing.l) {
+            HStack {
+                SectionTitle("Depth map")
+                if let info = session.depthInfo { ResultBadge(info: info) }
+            }
+            QualityChip(tool: .depth, session: session)
+
+            if session.depthRaw == nil && session.job?.tool != .depth {
+                RunButton(tool: .depth)
+            }
+
+            VStack(alignment: .leading, spacing: theme.spacing.m) {
+                RangeSlider(title: "Range", low: $s.depthOptions.far, high: $s.depthOptions.near)
+                ZSlider(title: "Curve", value: $s.depthOptions.curve, range: -1...1, step: 0.05, defaultValue: 0,
+                        format: { String(format: "%+.2f", $0) }, ends: ("Background", "Foreground"))
+                ZSlider(title: "Smoothing", value: $s.depthOptions.smoothing, range: 0...1, step: 0.05, defaultValue: 0,
+                        format: { "\(Int($0 * 100)) %" })
+                ZToggle(title: "Invert", isOn: $s.depthOptions.invert, detail: session.depthOptions.invert ? "Near is black" : "Near is white")
+                ZToggle(title: "Subject only", isOn: $s.depthOptions.subjectOnly,
+                        detail: session.cutoutRaw == nil ? "Remove the background first to mask the depth map" : "Masks the depth map with the cutout",
+                        enabled: session.cutoutRaw != nil)
+                if session.depthOptions.subjectOnly && session.cutoutRaw != nil {
+                    SegmentedControl(items: SubjectBackground.allCases.map { ($0, $0.title) },
+                                     selection: $s.depthOptions.subjectBackground, compact: true)
+                        .transition(Motion.presence(from: .top, anchor: .top))
+                }
+            }
+            .animation(Motion.base, value: session.depthOptions.subjectOnly)
+
+            VStack(alignment: .leading, spacing: theme.spacing.s) {
+                Text("Preview").font(theme.font(.label)).foregroundStyle(theme.colors.textSecondary)
+                SegmentedControl(items: DepthColorMap.allCases.map { ($0, $0.title) }, selection: $s.depthOptions.colorMap, compact: true)
+                ZToggle(title: "Parallax", isOn: Binding(get: { session.parallax }, set: { v in animate(.base) { session.parallax = v } }),
+                        detail: "Move the pointer over the image to tilt it (P)", enabled: session.depthRaw != nil)
+            }
+        }
+    }
+}
+
+// MARK: - Shared pieces
+
+private struct QualityChip: View {
+    let tool: Tool
+    let session: Session
+    @Environment(AppModel.self) private var app
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        let levels = tool == .cutout ? Quality.cutoutLevels : Quality.depthLevels
+        HStack(spacing: theme.spacing.s) {
+            ChipMenu(label: "Quality",
+                     options: levels.map { ($0, $0.title, detail($0)) },
+                     selection: Binding(get: { tool == .cutout ? session.cutoutOptions.quality : session.depthOptions.quality },
+                                        set: { app.setQuality($0, for: tool) }))
+            Spacer()
+        }
+    }
+
+    private func detail(_ q: Quality) -> String {
+        if q == .builtIn { return "Apple Vision · no download" }
+        guard let m = app.catalog.model(for: tool, quality: q) else { return "" }
+        let state = app.store.isInstalled(m.id) ? "installed" : Format.bytes(m.bytes) + " download"
+        return "\(m.name) · \(state)\(m.nonCommercial ? " · non-commercial" : "")"
+    }
+}
+
+private struct RunButton: View {
+    let tool: Tool
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        Button { app.run(tool) } label: {
+            HStack {
+                Text(tool.title)
+                Spacer()
+                Text(tool == .cutout ? "B" : "D").opacity(0.7)
+            }
+        }
+        .buttonStyle(ZButtonStyle(kind: .primary, fullWidth: true))
+    }
+}
+
+private struct ResultBadge: View {
+    let info: ResultInfo
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        Text("\(info.quality.title) · \(Format.seconds(info.seconds))")
+            .font(theme.font(.caption))
+            .foregroundStyle(theme.colors.textTertiary)
+            .help("\(info.modelName) on \(info.device), \(Format.seconds(info.seconds))")
+            .fixedSize()
+    }
+}
