@@ -24,7 +24,7 @@ struct SettingsView: View {
                                 if selected {
                                     RoundedRectangle(cornerRadius: theme.radii.control, style: .continuous)
                                         .fill(theme.colors.controlFillPressed)
-                                        .matchedGeometryEffect(id: "tab", in: ns)
+                                        .matchedGeometryEffect(id: "tab", in: ns, properties: Motion.reduce ? [] : .position)
                                 }
                             }
                             .contentShape(Rectangle())
@@ -51,7 +51,7 @@ struct SettingsView: View {
                 .padding(.top, 12)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .id(app.settingsTab)
-                .transition(.opacity)
+                .transition(Motion.section(distance: theme.spacing.s))
             }
             .scrollIndicators(.automatic)
         }
@@ -96,10 +96,10 @@ private struct SettingRow<Content: View>: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .frame(width: 190, alignment: .leading)
+            .frame(width: 170, alignment: .leading)
             content
-            Spacer(minLength: 0)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -114,17 +114,17 @@ private struct GeneralSettings: View {
             SettingRow(title: "Theme") {
                 SegmentedControl(items: Appearance.allCases.map { ($0, $0.title) },
                                  selection: Binding(get: { settings.stored.appearance },
-                                                    set: { v in withAnimation(.easeInOut(duration: 0.25)) { settings.stored.appearance = v } }),
+                                                    set: { v in withAnimation(Motion.crossfade) { settings.stored.appearance = v } }),
                                  compact: true)
             }
             SettingRow(title: "Accent colour") {
                 HStack(spacing: 10) {
                     ForEach(app.themeFile.accents) { accent in
                         let selected = settings.stored.accent == accent.id
-                        Button { withAnimation(.easeInOut(duration: 0.25)) { settings.stored.accent = accent.id } } label: {
+                        Button { withAnimation(Motion.crossfade) { settings.stored.accent = accent.id } } label: {
                             Circle().fill(Color(hex: theme.isDark ? accent.dark : accent.light))
                                 .frame(width: 18, height: 18)
-                                .overlay(Circle().strokeBorder(Color.white.opacity(selected ? 0.9 : 0), lineWidth: 2))
+                                .overlay(Circle().strokeBorder(theme.colors.knob.opacity(selected ? 0.9 : 0), lineWidth: 2))
                                 .padding(3)
                                 .overlay(Circle().strokeBorder(selected ? theme.colors.textSecondary : .clear, lineWidth: 1))
                         }

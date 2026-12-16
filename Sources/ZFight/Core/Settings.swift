@@ -38,9 +38,9 @@ enum IdlePolicy: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .afterMinutes: "After idle time"
+        case .afterMinutes: "When idle"
         case .afterEachJob: "After each job"
-        case .keepLoaded: "Keep until quit"
+        case .keepLoaded: "On quit"
         }
     }
 }
@@ -62,9 +62,9 @@ enum ExportLocation: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .source: "Next to the image"
-        case .last: "Last folder used"
-        case .fixed: "A fixed folder"
+        case .source: "Image folder"
+        case .last: "Last folder"
+        case .fixed: "Fixed folder"
         }
     }
 }

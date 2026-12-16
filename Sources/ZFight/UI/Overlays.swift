@@ -235,7 +235,7 @@ struct ProgressTrack: View {
             ZStack(alignment: .leading) {
                 Capsule().fill(theme.colors.controlFillPressed)
                 if let f = fraction {
-                    Capsule().fill(theme.colors.accent).frame(width: max(3, geo.size.width * f))
+                    Capsule().fill(theme.colors.accent).scaleEffect(x: f.clamped(0, 1), anchor: .leading)
                         .animation(Motion.base, value: f)
                 } else {
                     Capsule().fill(theme.colors.accent.opacity(0.8))
@@ -243,7 +243,7 @@ struct ProgressTrack: View {
                         .offset(x: Motion.reduce ? geo.size.width * 0.35 : (phase ? geo.size.width * 0.7 : 0))
                         .opacity(Motion.reduce ? (phase ? 0.4 : 1) : 1)
                         .onAppear {
-                            withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { phase = true }
+                            withAnimation(Motion.breathe) { phase = true }
                         }
                 }
             }
@@ -263,7 +263,7 @@ struct StatusChip: View {
         let loaded = app.runtime.loaded
         ZStack {
             if !loaded.isEmpty {
-                Button { open.toggle() } label: {
+                Button { animate(.base) { open.toggle() } } label: {
                     HStack(spacing: 6) {
                         Circle().fill(loaded.contains { $0.busy } ? theme.colors.accent : theme.colors.success)
                             .frame(width: 6, height: 6)

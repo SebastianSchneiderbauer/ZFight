@@ -32,6 +32,8 @@ struct Root<Content: View>: View {
             .environment(\.theme, theme)
             .preferredColorScheme(appearance == .system ? nil : (appearance == .dark ? .dark : .light))
             .tint(theme.colors.accent)
+            .animation(Motion.crossfade, value: dark)
+            .animation(Motion.crossfade, value: app.settings.stored.accent)
     }
 }
 

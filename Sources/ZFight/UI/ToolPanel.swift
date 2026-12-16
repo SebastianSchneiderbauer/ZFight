@@ -130,7 +130,11 @@ private struct CutoutSection: View {
 private struct BackgroundPicker: View {
     let session: Session
     @Environment(\.theme) private var theme
-    @ViewState private var color = Color(red: 0.96, green: 0.96, blue: 0.97)
+    @ViewState private var pickedColor: Color?
+    private var color: Color {
+        if case .color(let cg) = session.background { return Color(cgColor: cg) }
+        return pickedColor ?? theme.colors.window
+    }
 
     private enum Choice: String, CaseIterable, Identifiable {
         case checker, color, blurred, image
@@ -151,7 +155,7 @@ private struct BackgroundPicker: View {
             SegmentedControl(items: Choice.allCases.map { ($0, $0.title) },
                              selection: Binding(get: { current }, set: { choose($0) }), compact: true)
             if case .color = session.background {
-                ColorPicker("Colour", selection: Binding(get: { color }, set: { color = $0; session.background = .color(NSColor($0).cgColor) }),
+                ColorPicker("Colour", selection: Binding(get: { color }, set: { pickedColor = $0; session.background = .color(NSColor($0).cgColor) }),
                             supportsOpacity: false)
                     .font(theme.font(.label))
                     .foregroundStyle(theme.colors.textSecondary)
@@ -231,7 +235,7 @@ private struct DepthSection: View {
                 Text("Preview").font(theme.font(.label)).foregroundStyle(theme.colors.textSecondary)
                 SegmentedControl(items: DepthColorMap.allCases.map { ($0, $0.title) }, selection: $s.depthOptions.colorMap, compact: true)
                 ZToggle(title: "Parallax", isOn: Binding(get: { session.parallax }, set: { v in animate(.base) { session.parallax = v } }),
-                        detail: "Move the pointer over the image to tilt it (P)", enabled: session.depthRaw != nil)
+                        detail: "Move the pointer to tilt the image (P)", enabled: session.depthRaw != nil)
             }
         }
     }
@@ -276,7 +280,7 @@ private struct RunButton: View {
                 Text(tool == .cutout ? "B" : "D").opacity(0.7)
             }
         }
-        .buttonStyle(ZButtonStyle(kind: .primary, fullWidth: true))
+        .buttonStyle(ZButtonStyle(kind: .secondary, fullWidth: true))
     }
 }
 

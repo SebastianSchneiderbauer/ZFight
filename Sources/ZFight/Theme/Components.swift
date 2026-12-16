@@ -34,7 +34,7 @@ private struct ZButtonBody: View {
             .foregroundStyle(foreground)
             .background(RoundedRectangle(cornerRadius: theme.radii.control, style: .continuous).fill(fill))
             .contentShape(RoundedRectangle(cornerRadius: theme.radii.control, style: .continuous))
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .scaleEffect(configuration.isPressed && !Motion.reduce ? 0.97 : 1)
             .opacity(enabled ? 1 : 0.45)
             .animation(Motion.snap, value: configuration.isPressed)
             .animation(Motion.snap, value: hover)
@@ -94,7 +94,8 @@ struct IconButton: View {
 struct PressScaleStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.94 : 1)
+            .scaleEffect(configuration.isPressed && !Motion.reduce ? 0.94 : 1)
+            .opacity(configuration.isPressed && Motion.reduce ? 0.7 : 1)
             .animation(Motion.snap, value: configuration.isPressed)
     }
 }
@@ -127,14 +128,14 @@ struct SegmentedControl<Value: Hashable>: View {
                                 RoundedRectangle(cornerRadius: theme.radii.control - 1, style: .continuous)
                                     .fill(theme.colors.selection)
                                     .shadow(color: theme.colors.shadow.opacity(theme.isDark ? 0.4 : 0.12), radius: 2, y: 1)
-                                    .matchedGeometryEffect(id: "highlight", in: ns)
+                                    .matchedGeometryEffect(id: "highlight", in: ns, properties: Motion.reduce ? [] : .frame)
                             }
                         }
                         .contentShape(Rectangle())
                         .modifier(Hop(trigger: pulse == item.value))
                 }
                 .buttonStyle(PressScaleStyle())
-                .animation(.easeOut(duration: 0.12), value: selected)
+                .animation(Motion.snap, value: selected)
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
@@ -225,11 +226,12 @@ struct ZSlider: View {
                         .frame(width: max(0, abs(f - zero) * w), height: 4)
                         .offset(x: min(f, zero) * w)
                     Circle()
-                        .fill(Color.white)
-                        .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
+                        .fill(theme.colors.knob)
+                        .shadow(color: theme.colors.ink.opacity(0.3), radius: 2, y: 1)
                         .overlay(Circle().stroke(focused ? theme.colors.accent : .clear, lineWidth: 2))
                         .frame(width: 14, height: 14)
-                        .scaleEffect(dragging ? 1.15 : hover ? 1.06 : 1)
+                        .scaleEffect(Motion.reduce ? 1 : dragging ? 1.15 : hover ? 1.06 : 1)
+                        .animation(Motion.snap, value: hover)
                         .offset(x: f * (w - 14))
                         .animation(Motion.snap, value: dragging)
                 }
@@ -293,7 +295,7 @@ struct RangeSlider: View {
             GeometryReader { geo in
                 let w = geo.size.width - 14
                 ZStack(alignment: .leading) {
-                    LinearGradient(colors: [.black, .white], startPoint: .leading, endPoint: .trailing)
+                    LinearGradient(colors: [theme.colors.ink, theme.colors.knob], startPoint: .leading, endPoint: .trailing)
                         .frame(height: 6).clipShape(Capsule())
                         .overlay(Capsule().stroke(theme.colors.hairline))
                         .padding(.horizontal, 7)
@@ -330,10 +332,10 @@ struct RangeSlider: View {
     }
 
     private func knob(index: Int) -> some View {
-        Circle().fill(Color.white)
-            .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
+        Circle().fill(theme.colors.knob)
+            .shadow(color: theme.colors.ink.opacity(0.3), radius: 2, y: 1)
             .frame(width: 14, height: 14)
-            .scaleEffect(active == index ? 1.15 : 1)
+            .scaleEffect(!Motion.reduce && active == index ? 1.15 : 1)
             .animation(Motion.snap, value: active)
     }
 }
@@ -361,16 +363,21 @@ struct ZToggle: View {
                 Capsule()
                     .fill(isOn ? theme.colors.accent : theme.colors.controlFillPressed)
                     .frame(width: 30, height: 18)
-                    .overlay(alignment: isOn ? .trailing : .leading) {
-                        Circle().fill(Color.white).padding(2)
-                            .shadow(color: .black.opacity(0.25), radius: 1, y: 0.5)
+                    .overlay {
+                        ForEach(Motion.reduce ? [false, true] : [false], id: \.self) { right in
+                            Circle().fill(theme.colors.knob).padding(theme.spacing.xxs)
+                                .shadow(color: theme.colors.ink.opacity(0.25), radius: 1, y: 0.5)
+                                .offset(x: (Motion.reduce ? right : isOn) ? 6 : -6)
+                                .opacity(!Motion.reduce || right == isOn ? 1 : 0)
+                        }
                     }
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
-        .opacity(enabled ? 1 : 0.45)
+        .opacity(enabled ? 1 : 0.75)
+        .animation(Motion.snap, value: isOn)
         .accessibilityRepresentation { Toggle(title, isOn: $isOn) }
     }
 }
@@ -431,7 +438,7 @@ struct Shake: GeometryEffect {
 
 extension View {
     func shake(_ trigger: Int) -> some View {
-        modifier(Shake(animatableData: CGFloat(trigger))).animation(Motion.reduce ? nil : .linear(duration: 0.3), value: trigger)
+        modifier(Shake(animatableData: CGFloat(trigger))).animation(Motion.reduce ? nil : Motion.snap, value: trigger)
     }
 }
 
@@ -445,7 +452,7 @@ struct Hop: ViewModifier {
             .onChange(of: trigger) { _, now in
                 guard now, !Motion.reduce else { return }
                 withAnimation(Motion.snap) { lifted = true }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + Motion.file.snap.response) {
                     withAnimation(Motion.base) { lifted = false }
                 }
             }
@@ -464,7 +471,7 @@ struct Breathe: ViewModifier {
     }
     private func start() {
         guard active else { phase = false; return }
-        withAnimation(.easeInOut(duration: Motion.file.breathe / 2).repeatForever(autoreverses: true)) { phase = true }
+        withAnimation(Motion.breathe) { phase = true }
     }
 }
 

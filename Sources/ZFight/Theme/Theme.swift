@@ -13,6 +13,7 @@ struct ThemeFile: Codable {
         var controlFill, controlFillHover, controlFillPressed, selection, onAccent: String
         var danger, success, warning: String
         var checkerLight, checkerDark, shadow: String
+        var knob, ink: String?
     }
     struct Accent: Codable, Identifiable, Hashable {
         var id: String
@@ -78,7 +79,7 @@ struct Theme {
         var controlFill, controlFillHover, controlFillPressed, selection, onAccent: Color
         var danger, success, warning: Color
         var checkerLight, checkerDark, shadow: Color
-        var accent: Color
+        var knob, ink, accent: Color
     }
 
     let file: ThemeFile
@@ -105,6 +106,7 @@ struct Theme {
             selection: Color(hex: p.selection), onAccent: Color(hex: p.onAccent), danger: Color(hex: p.danger),
             success: Color(hex: p.success), warning: Color(hex: p.warning), checkerLight: Color(hex: p.checkerLight),
             checkerDark: Color(hex: p.checkerDark), shadow: Color(hex: p.shadow),
+            knob: Color(hex: p.knob ?? p.onAccent), ink: Color(hex: p.ink ?? p.shadow),
             accent: Color(hex: dark ? accent.dark : accent.light)
         )
     }

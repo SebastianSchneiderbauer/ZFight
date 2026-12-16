@@ -12,7 +12,11 @@ enum MotionToken { case snap, base, spatial }
 
 enum Motion {
     nonisolated(unsafe) static var file: ThemeFile.Motion = ThemeFile.load().motion
-    nonisolated(unsafe) static var reduce: Bool = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    @Observable fileprivate final class Preferences {
+        var reduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    }
+    private static let preferences = Preferences()
+    static var reduce: Bool { preferences.reduced }
 
     static func spring(_ token: MotionToken) -> ThemeFile.Spring {
         switch token {
@@ -31,7 +35,8 @@ enum Motion {
     static var snap: Animation { animation(.snap) }
     static var base: Animation { animation(.base) }
     static var spatial: Animation { animation(.spatial) }
-    static var crossfade: Animation { .easeInOut(duration: file.crossfade) }
+    static var crossfade: Animation { reduce ? base : .easeInOut(duration: file.crossfade) }
+    static var breathe: Animation { .easeInOut(duration: file.breathe / 2).repeatForever(autoreverses: true) }
 
     /// Presence: enters from where it belongs (slightly smaller, offset towards its origin)
     /// and leaves back the same way. Becomes a plain fade with reduced motion.
@@ -64,7 +69,7 @@ enum Motion {
 
     /// Re-reads the system setting; called when accessibility options change.
     static func refresh() {
-        reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        preferences.reduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     }
 }
 

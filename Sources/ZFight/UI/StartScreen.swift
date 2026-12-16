@@ -34,7 +34,7 @@ private struct DropZone: View {
                 Image(systemName: "photo.on.rectangle.angled")
                     .font(.system(size: 34, weight: .light))
                     .foregroundStyle(targeted ? theme.colors.accent : theme.colors.textTertiary)
-                    .scaleEffect(targeted ? 1.08 : 1)
+                    .scaleEffect(targeted && !Motion.reduce ? 1.08 : 1)
                     .opacity(loading ? 0 : 1)
                 if loading {
                     ProgressTrack(fraction: nil).frame(width: 80, height: 3)
