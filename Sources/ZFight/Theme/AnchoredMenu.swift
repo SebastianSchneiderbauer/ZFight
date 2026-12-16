@@ -19,15 +19,20 @@ final class AnchoredMenu {
 
     func toggle(_ source: Trigger, items: [Item], selected: Int) {
         guard trigger != source, items.indices.contains(selected) else { close(); return }
-        self.items = items
-        self.selected = selected
-        highlight = selected
-        animate(.base) { trigger = source }
+        animate(.base) {
+            self.items = items
+            self.selected = selected
+            highlight = selected
+            trigger = source
+        }
     }
 
     func close() {
-        animate(.base) { trigger = nil }
-        items = []
+        guard trigger != nil else { return }
+        animate(.base) {
+            trigger = nil
+            items = []
+        }
     }
 
     func focus(_ index: Int) {
@@ -137,8 +142,9 @@ private struct MenuSurface: View {
         .padding(spacing.xs)
         .frame(width: width)
         .background {
-            RoundedRectangle(cornerRadius: theme.radii.card, style: .continuous)
-                .fill(theme.colors.surfaceRaised)
+            let shape = RoundedRectangle(cornerRadius: theme.radii.card, style: .continuous)
+            shape.fill(theme.colors.window)
+                .overlay(shape.fill(theme.colors.surfaceRaised))
                 .shadow(color: theme.colors.shadow, radius: shadow.radius, y: shadow.y)
         }
         .transition(Motion.presence(from: .top, anchor: anchor, distance: spacing.xs))
