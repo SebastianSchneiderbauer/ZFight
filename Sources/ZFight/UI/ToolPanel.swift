@@ -102,6 +102,8 @@ private struct CutoutSection: View {
 
             if session.cutoutRaw == nil && session.job?.tool != .cutout {
                 RunButton(tool: .cutout)
+            } else if session.cutoutRaw != nil {
+                ResultActions(session: session)
             }
 
             VStack(alignment: .leading, spacing: theme.spacing.m) {
@@ -205,6 +207,8 @@ private struct DepthSection: View {
 
             if session.depthRaw == nil && session.job?.tool != .depth {
                 RunButton(tool: .depth)
+            } else if session.depthRaw != nil {
+                ResultActions(session: session)
             }
 
             VStack(alignment: .leading, spacing: theme.spacing.m) {
@@ -275,6 +279,30 @@ private struct RunButton: View {
             }
         }
         .buttonStyle(ZButtonStyle(kind: .primary, fullWidth: true))
+    }
+}
+
+/// Save or copy what this view shows, in one click (same pixels as export).
+private struct ResultActions: View {
+    let session: Session
+    @Environment(AppModel.self) private var app
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        let name = session.currentOutput?.title.lowercased() ?? "result"
+        HStack(spacing: theme.spacing.s) {
+            Button { app.copyCurrent() } label: {
+                Label("Copy", systemImage: "doc.on.doc").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(ZButtonStyle(kind: .secondary, fullWidth: true))
+            .help("Copy the \(name) to the clipboard (⌘C)")
+            Button { app.exportCurrent() } label: {
+                Label("Save…", systemImage: "square.and.arrow.down").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(ZButtonStyle(kind: .secondary, fullWidth: true))
+            .help("Save the \(name) as a file (⌘S)")
+        }
+        .transition(Motion.presence(from: .top, anchor: .top))
     }
 }
 

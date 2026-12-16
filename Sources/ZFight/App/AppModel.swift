@@ -396,11 +396,17 @@ final class AppModel {
             return
         }
         guard let s = session else { return }
-        let image: CIImage? = s.view == .original ? s.image.ciImage : s.display(s.view)
-        guard let image else { refuse("Nothing to copy in this view yet."); return }
         do {
-            try Exporter.copy(image)
-            show(Toast(kind: .success, message: "Copied \(s.view.title.lowercased())\(s.view == .cutout ? " with transparency" : "")"))
+            if let kind = s.currentOutput, let job = Exporter.job(kind, session: s, depthFormat: settings.stored.depthFormat) {
+                try Exporter.copy(job)
+                let bits = kind == .depth && settings.stored.depthFormat != .png8 ? ", 16-bit" : ""
+                show(Toast(kind: .success, message: "Copied \(kind.title.lowercased())\(kind == .cutout ? " with transparency" : bits)"))
+            } else if s.view == .original {
+                try Exporter.copy(s.image.ciImage)
+                show(Toast(kind: .success, message: "Copied original"))
+            } else {
+                refuse("Nothing to copy in this view yet.")
+            }
         } catch {
             show(Toast(kind: .error, message: error.localizedDescription, duration: nil))
         }

@@ -137,13 +137,19 @@ enum Processing {
         var d = raw
         if o.smoothing > 0.01 {
             let factor = 1 + o.smoothing * 11
-            let small = d.transformed(by: CGAffineTransform(scaleX: 1 / factor, y: 1 / factor))
+            // A whole-pixel small size, rendered once: a fractional extent makes the upsample filter
+            // misjudge the scale, which enlarges the result and smears its edges.
+            let w = max(8, (extent.width / factor).rounded()), h = max(8, (extent.height / factor).rounded())
+            let scaled = d.transformed(by: CGAffineTransform(translationX: -extent.minX, y: -extent.minY))
+                .transformed(by: CGAffineTransform(scaleX: w / extent.width, y: h / extent.height))
+                .clampedToExtent().cropped(to: CGRect(x: 0, y: 0, width: w, height: h))
+            let small = materialize(scaled).transformed(by: CGAffineTransform(translationX: extent.minX, y: extent.minY))
             let f = CIFilter.edgePreserveUpsample()
             f.inputImage = guide
             f.smallImage = small
             f.spatialSigma = Float(2 + o.smoothing * 3)
             f.lumaSigma = 0.12
-            d = (f.outputImage ?? d).cropped(to: extent)
+            d = materialize((f.outputImage ?? d).cropped(to: extent))
         }
         let span = max(o.near - o.far, 0.001)
         d = affine(d, scale: 1 / span, bias: -o.far / span)
@@ -236,7 +242,24 @@ enum Processing {
         f.spatialSigma = 3
         f.lumaSigma = 0.15
         let out = (f.outputImage ?? pre.transformed(by: CGAffineTransform(scaleX: k, y: k)))
-        return clamp01(out.cropped(to: guide.extent))
+        return materialize(clamp01(out.cropped(to: guide.extent)))
+    }
+
+    /// Renders a greyscale image to pixels once (half-float, 2 bytes per pixel).
+    ///
+    /// `CIEdgePreserveUpsampleFilter` derives its scale from the region being rendered, so when the
+    /// canvas asks for a zoomed or offset region it produces a scaled, edge-stretched result.
+    /// Rendering it at its exact extent here pins it down, and later draws just read pixels.
+    static func materialize(_ image: CIImage) -> CIImage {
+        let e = image.extent.integral
+        let w = Int(e.width), h = Int(e.height)
+        guard w > 0, h > 0 else { return image }
+        var data = Data(count: w * h * 2)
+        data.withUnsafeMutableBytes { buf in
+            GPU.context.render(image, toBitmap: buf.baseAddress!, rowBytes: w * 2, bounds: e, format: .Lh, colorSpace: nil)
+        }
+        return CIImage(bitmapData: data, bytesPerRow: w * 2, size: e.size, format: .Lh, colorSpace: nil)
+            .transformed(by: CGAffineTransform(translationX: e.minX, y: e.minY))
     }
 
     private static var gradients: [DepthColorMap: CIImage] = [:]

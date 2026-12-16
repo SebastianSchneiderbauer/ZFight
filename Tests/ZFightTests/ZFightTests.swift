@@ -61,3 +61,44 @@ import Testing
         #expect(abs(px[0] - 1) < 0.01 && abs(px[4]) < 0.01)
     }
 }
+
+@Suite struct UpsampleTests {
+    /// Regression: the canvas renders zoomed/offset regions. An upsampled result must look the same
+    /// whatever region is requested (CIEdgePreserveUpsample used to rescale per request).
+    @Test func upsampledResultIsStableAcrossRenderRegions() {
+        var values = [Float](repeating: 0, count: 16 * 16)
+        for y in 0..<16 { for x in 0..<16 { values[y * 16 + x] = Float(x) / 15 } }
+        let small = Processing.grayImage(values, width: 16, height: 16)
+        let guide = Processing.grayImage([Float](repeating: 0.5, count: 64 * 64), width: 64, height: 64)
+        let up = Processing.upsample(small, to: guide)
+        #expect(up.extent == guide.extent)
+        func value(_ img: CIImage, at p: CGPoint, region: CGRect) -> Float {
+            var px = [Float](repeating: 0, count: Int(region.width * region.height) * 4)
+            GPU.context.render(img, toBitmap: &px, rowBytes: Int(region.width) * 16, bounds: region, format: .RGBAf, colorSpace: nil)
+            let x = Int(p.x - region.minX), y = Int(region.maxY - 1 - p.y)
+            return px[(y * Int(region.width) + x) * 4]
+        }
+        let exact = value(up, at: CGPoint(x: 40, y: 20), region: up.extent)
+        let offset = value(up, at: CGPoint(x: 40, y: 20), region: CGRect(x: 30, y: 10, width: 50, height: 50))
+        #expect(abs(exact - offset) < 0.01)
+    }
+}
+
+@Suite struct SmoothingTests {
+    /// Regression: smoothing must not enlarge or shift the depth map.
+    @Test func smoothingKeepsGeometry() {
+        let n = 200
+        var values = [Float](repeating: 0, count: n * n)
+        for y in 0..<n { for x in 0..<n { values[y * n + x] = Float(x) / Float(n - 1) } }
+        let raw = Processing.grayImage(values, width: n, height: n)
+        var o = DepthOptions(); o.smoothing = 0.7
+        let out = Processing.depth(raw: raw, guide: raw, matte: nil, options: o)
+        #expect(out.extent == raw.extent)
+        var px = [Float](repeating: 0, count: n * n * 4)
+        GPU.context.render(out, toBitmap: &px, rowBytes: n * 16, bounds: out.extent, format: .RGBAf, colorSpace: nil)
+        for x in [20, 100, 180] {
+            let v = px[(100 * n + x) * 4]
+            #expect(abs(v - Float(x) / Float(n - 1)) < 0.06, "x=\(x) got \(v)")
+        }
+    }
+}

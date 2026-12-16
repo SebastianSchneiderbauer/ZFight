@@ -33,6 +33,10 @@ struct TopBar: View {
             HStack(spacing: theme.spacing.s) {
                 if let s = app.session {
                     CompareButton(session: s)
+                    if s.currentOutput != nil {
+                        IconButton(symbol: "doc.on.doc", help: "Copy \(s.currentOutput?.title.lowercased() ?? "") (⌘C)") { app.copyCurrent() }
+                            .transition(Motion.presence(anchor: .trailing))
+                    }
                     if !s.availableOutputs.isEmpty {
                         Button { app.exportAll() } label: {
                             Label("Export", systemImage: "square.and.arrow.up").labelStyle(.titleAndIcon)
@@ -69,6 +73,7 @@ struct TopBar: View {
         .ignoresSafeArea()
         .animation(Motion.base, value: app.session?.image.id)
         .animation(Motion.base, value: app.session?.availableOutputs.isEmpty)
+        .animation(Motion.base, value: app.session?.currentOutput)
     }
 
     private func sizeLabel(_ s: Session) -> String {

@@ -158,8 +158,17 @@ enum Exporter {
 
     // MARK: Clipboard
 
+    /// Copies an output exactly as it would be exported (full resolution, 16-bit depth when set).
+    static func copy(_ job: ExportJob) throws {
+        let (cg, _) = try encode(job)
+        try copy(cg)
+    }
+
     static func copy(_ image: CIImage) throws {
-        let cg = try rgba(image, bits: 8)
+        try copy(try rgba(image, bits: 8))
+    }
+
+    private static func copy(_ cg: CGImage) throws {
         let data = NSMutableData()
         guard let dest = CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil) else { throw ExportError.render }
         CGImageDestinationAddImage(dest, cg, nil)
