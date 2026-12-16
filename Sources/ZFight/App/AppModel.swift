@@ -334,8 +334,11 @@ final class AppModel {
         let panel = NSSavePanel()
         let format = settings.stored.depthFormat
         let ext = Exporter.fileExtension(kind, depthFormat: format)
-        panel.nameFieldStringValue = Exporter.fileName(template: settings.stored.nameTemplate, name: s.image.url?.baseName ?? "image", kind: kind, ext: ext)
+        let name = Exporter.fileName(template: settings.stored.nameTemplate, name: s.image.url?.baseName ?? "image", kind: kind, ext: ext)
         panel.directoryURL = exportFolder(for: s)
+        panel.nameFieldStringValue = panel.directoryURL.map {
+            Exporter.uniqueURL(in: $0, fileName: name).lastPathComponent
+        } ?? name
         panel.allowedContentTypes = [ext == "tiff" ? .tiff : .png]
         panel.canCreateDirectories = true
         guard panel.runModal() == .OK, let url = panel.url else { return }
@@ -364,7 +367,7 @@ final class AppModel {
             guard let job = Exporter.job(kind, session: s, depthFormat: format) else { continue }
             let file = Exporter.fileName(template: settings.stored.nameTemplate, name: name, kind: kind,
                                          ext: Exporter.fileExtension(kind, depthFormat: format))
-            jobs.append((job, Exporter.uniqueURL(in: folder, fileName: file)))
+            jobs.append((job, folder.appendingPathComponent(file)))
         }
         write(jobs) {
             s.markExported(kinds)
@@ -375,11 +378,10 @@ final class AppModel {
     private func write(_ jobs: [(ExportJob, URL)], done: @escaping () -> Void) {
         Task {
             do {
-                try await Task.detached(priority: .userInitiated) {
-                    for (job, url) in jobs { try Exporter.write(job, to: url) }
+                let urls = try await Task.detached(priority: .userInitiated) {
+                    try jobs.map { try Exporter.write($0.0, to: $0.1) }
                 }.value
                 done()
-                let urls = jobs.map(\.1)
                 let message = urls.count == 1 ? "Exported \(urls[0].lastPathComponent)" : "Exported \(urls.count) files to \(urls[0].deletingLastPathComponent().lastPathComponent)"
                 show(Toast(kind: .success, message: message, actions: [
                     Toast.Action(title: "Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting(urls) },

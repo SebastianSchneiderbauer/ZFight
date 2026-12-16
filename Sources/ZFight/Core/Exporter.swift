@@ -70,13 +70,27 @@ enum Exporter {
 
     // MARK: Writing
 
-    static func write(_ job: ExportJob, to url: URL) throws {
+    /// Reserve the name at the final write, including collisions within a batch.
+    static func write(_ job: ExportJob, to url: URL) throws -> URL {
         let (cg, type) = try encode(job)
-        guard let dest = CGImageDestinationCreateWithURL(url as CFURL, type.identifier as CFString, 1, nil) else {
+        let data = NSMutableData()
+        guard let dest = CGImageDestinationCreateWithData(data, type.identifier as CFString, 1, nil) else {
             throw ExportError.write(url.lastPathComponent)
         }
         CGImageDestinationAddImage(dest, cg, nil)
-        if !CGImageDestinationFinalize(dest) { throw ExportError.write(url.lastPathComponent) }
+        guard CGImageDestinationFinalize(dest) else { throw ExportError.write(url.lastPathComponent) }
+        var number = 1
+        while true {
+            let candidate = numberedURL(url, number: number)
+            do {
+                try (data as Data).write(to: candidate, options: .withoutOverwriting)
+                return candidate
+            } catch CocoaError.fileWriteFileExists {
+                number += 1
+            } catch {
+                throw ExportError.write(candidate.lastPathComponent)
+            }
+        }
     }
 
     static func encode(_ job: ExportJob) throws -> (CGImage, UTType) {
@@ -145,15 +159,17 @@ enum Exporter {
     /// Never overwrites: adds " 2", " 3"… when a file already exists.
     static func uniqueURL(in folder: URL, fileName: String) -> URL {
         let url = folder.appendingPathComponent(fileName)
-        guard FileManager.default.fileExists(atPath: url.path) else { return url }
-        let ext = url.pathExtension
-        let base = url.deletingPathExtension().lastPathComponent
-        var n = 2
-        while true {
-            let candidate = folder.appendingPathComponent("\(base) \(n)").appendingPathExtension(ext)
-            if !FileManager.default.fileExists(atPath: candidate.path) { return candidate }
-            n += 1
+        var number = 1
+        while FileManager.default.fileExists(atPath: numberedURL(url, number: number).path) {
+            number += 1
         }
+        return numberedURL(url, number: number)
+    }
+
+    private static func numberedURL(_ url: URL, number: Int) -> URL {
+        guard number > 1 else { return url }
+        return url.deletingLastPathComponent().appendingPathComponent("\(url.baseName) \(number)")
+            .appendingPathExtension(url.pathExtension)
     }
 
     // MARK: Clipboard

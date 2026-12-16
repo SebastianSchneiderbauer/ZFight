@@ -102,3 +102,34 @@ import Testing
         }
     }
 }
+
+@Suite struct ExportFileTests {
+    @Test func repeatedExportsPreserveFilesAndPixelFormats() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("photo.png")
+        let original = Data("original".utf8)
+        try original.write(to: url)
+        let mask = Processing.grayImage([0, 1, 0.5, 1], width: 2, height: 2)
+        let depth = ExportJob(kind: .depth, image: mask, depthFormat: .png16, hasAlpha: false)
+        let cutout = ExportJob(kind: .cutout, image: Processing.cutout(original: mask, matte: mask),
+                               depthFormat: .png16, hasAlpha: true)
+        let second = try Exporter.write(depth, to: url)
+        let third = try Exporter.write(cutout, to: url)
+        #expect(try Data(contentsOf: url) == original)
+        #expect(second.lastPathComponent == "photo 2.png")
+        #expect(third.lastPathComponent == "photo 3.png")
+        func decode(_ file: URL) throws -> CGImage {
+            let source = try #require(CGImageSourceCreateWithURL(file as CFURL, nil))
+            return try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        }
+        let decoded = try decode(second)
+        #expect(decoded.bitsPerComponent == 16)
+        #expect(decoded.colorSpace?.model == .monochrome)
+        let rgba = CIImage(cgImage: try decode(third))
+        var bytes = [UInt8](repeating: 0, count: 16)
+        GPU.context.render(rgba, toBitmap: &bytes, rowBytes: 8, bounds: rgba.extent, format: .RGBA8, colorSpace: nil)
+        #expect(bytes[3] == 0 && bytes[7] == 255)
+    }
+}
