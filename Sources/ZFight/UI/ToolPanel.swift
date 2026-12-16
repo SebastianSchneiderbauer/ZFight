@@ -6,26 +6,25 @@ import UniformTypeIdentifiers
 /// everything here also works from the keyboard and menus with the panel closed.
 struct ToolPanel: View {
     let session: Session
-    @Environment(AppModel.self) private var app
+    let tool: Tool?
     @Environment(\.theme) private var theme
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: theme.spacing.xl) {
-                switch session.view.tool {
+            ZStack(alignment: .topLeading) {
+                switch tool {
                 case .none:
-                    OverviewSection(session: session)
+                    OverviewSection(session: session).transition(Motion.section(distance: theme.spacing.s))
                 case .cutout:
-                    CutoutSection(session: session)
+                    CutoutSection(session: session).transition(Motion.section(distance: theme.spacing.s))
                 case .depth:
-                    DepthSection(session: session)
+                    DepthSection(session: session).transition(Motion.section(distance: theme.spacing.s))
                 }
             }
             .padding(.horizontal, theme.spacing.l)
             .padding(.top, theme.layout.topBar + theme.spacing.l)
             .padding(.bottom, theme.spacing.xl)
-            .id(session.view.tool)
-            .transition(Motion.section(distance: theme.spacing.s))
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollIndicators(.never)
         .background {
@@ -34,7 +33,7 @@ struct ToolPanel: View {
                 .overlay(alignment: .leading) { theme.colors.hairline.frame(width: 1) }
                 .ignoresSafeArea()
         }
-        .animation(Motion.base, value: session.view.tool)
+        .animation(Motion.base, value: tool)
     }
 }
 

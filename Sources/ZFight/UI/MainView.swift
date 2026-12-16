@@ -27,7 +27,7 @@ struct MainView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
                 if panelOpen, let session = app.session {
-                    ToolPanel(session: session)
+                    ToolPanel(session: session, tool: session.view.tool)
                         .frame(width: theme.layout.panelWidth)
                         .transition(Motion.reduce ? .opacity : .move(edge: .trailing).combined(with: .opacity))
                 }
