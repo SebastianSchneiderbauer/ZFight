@@ -1,0 +1,54 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and test (macOS, Apple Silicon)
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # build number = commit count
+
+      - name: Select Xcode
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          swift --version
+
+      - name: Cache SwiftPM build
+        uses: actions/cache@v4
+        with:
+          path: .build
+          key: spm-${{ runner.os }}-${{ hashFiles('Package.swift', 'Sources/**', 'Tests/**') }}
+          restore-keys: spm-${{ runner.os }}-
+
+      - name: Test
+        run: swift test
+
+      - name: Build app
+        run: scripts/build_app.sh
+
+      - name: Build disk image
+        run: scripts/make_dmg.sh
+
+      - name: Check install size
+        run: |
+          size=$(du -sk dist/ZFight.app | cut -f1)
+          echo "ZFight.app: ${size} KB"
+          if [ "$size" -gt 51200 ]; then echo "::error::App is over the 50 MB target"; exit 1; fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZFight-dmg
+          path: dist/*.dmg
+          if-no-files-found: error
