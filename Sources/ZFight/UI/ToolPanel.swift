@@ -262,7 +262,7 @@ private struct QualityChip: View {
     private func detail(_ q: Quality) -> String {
         if q == .builtIn { return "Apple Vision · no download" }
         guard let m = app.catalog.model(for: tool, quality: q) else { return "" }
-        let state = app.store.isInstalled(m.id) ? "installed" : Format.bytes(m.bytes) + " download"
+        let state = app.store.isInstalled(m.id) ? "installed" : Format.bytes(m.bytes)
         return "\(m.name) · \(state)\(m.nonCommercial ? " · non-commercial" : "")"
     }
 }

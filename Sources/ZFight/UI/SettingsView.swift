@@ -39,19 +39,19 @@ struct SettingsView: View {
             .background(theme.colors.surface)
 
             ScrollView {
-                Group {
+                // Each tab carries its own transition (like the tool panel), so the outgoing tab is
+                // gone by the midpoint instead of lingering under the incoming one.
+                ZStack(alignment: .topLeading) {
                     switch app.settingsTab {
-                    case .general: GeneralSettings()
-                    case .processing: ProcessingSettings()
-                    case .export: ExportSettings()
-                    case .models: ModelManager()
+                    case .general: GeneralSettings().transition(Motion.section(distance: theme.spacing.s))
+                    case .processing: ProcessingSettings().transition(Motion.section(distance: theme.spacing.s))
+                    case .export: ExportSettings().transition(Motion.section(distance: theme.spacing.s))
+                    case .models: ModelManager().transition(Motion.section(distance: theme.spacing.s))
                     }
                 }
                 .padding(theme.spacing.xl)
                 .padding(.top, 12)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .id(app.settingsTab)
-                .transition(Motion.section(distance: theme.spacing.s))
             }
             .scrollIndicators(.automatic)
         }
