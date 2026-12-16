@@ -84,23 +84,3 @@ swift test
 | Copy result | <kbd>⌘</kbd> <kbd>C</kbd> | | Fit / actual size | <kbd>⌘</kbd> <kbd>0</kbd> / <kbd>⌘</kbd> <kbd>1</kbd> |
 | Cancel | <kbd>⌘</kbd> <kbd>.</kbd> | | Options panel | <kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>I</kbd> |
 | Unload all models | <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>U</kbd> | | | |
-
-## Make it yours
-
-Every colour, font, spacing and motion value comes from one file,
-[`Sources/ZFight/Resources/theme.json`](Sources/ZFight/Resources/theme.json). To restyle the app
-without rebuilding, copy it to `~/Library/Application Support/ZFight/theme.json`, edit it, and relaunch.
-
-## Project layout
-
-```
-Sources/ZFight/
-├── App/        app model, window, menus and shortcuts
-├── Canvas/     Metal canvas: zoom, pan, compare, parallax
-├── Core/       image loading, processing, export, settings
-├── ML/         model catalogue, downloads, Core ML runtime
-├── Theme/      theme tokens, springs, shared controls
-└── UI/         top bar, panel, overlays, start screen, settings
-```
-
-The full product spec is in [`docs/feature-design.md`](docs/feature-design.md).
