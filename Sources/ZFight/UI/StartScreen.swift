@@ -7,24 +7,28 @@ struct StartScreen: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
-        VStack(spacing: theme.spacing.xxl) {
-            Spacer(minLength: theme.layout.topBar)
-            DropZone(targeted: dropTargeted, loading: app.isLoadingImage)
-            if !app.recents.entries.isEmpty {
-                RecentGrid()
-                    .transition(Motion.presence(from: .bottom))
+        GeometryReader { geo in
+            let compact = geo.size.height < theme.layout.topBar + 280 + 160 + theme.spacing.xxl * 4
+            VStack(spacing: compact ? theme.spacing.m : theme.spacing.xxl) {
+                Spacer(minLength: theme.layout.topBar)
+                DropZone(targeted: dropTargeted, loading: app.isLoadingImage, compact: compact)
+                if !app.recents.entries.isEmpty {
+                    RecentGrid()
+                        .transition(Motion.presence(from: .bottom))
+                }
+                Spacer(minLength: theme.spacing.xl)
             }
-            Spacer(minLength: theme.spacing.xl)
+            .padding(.horizontal, theme.spacing.xxl)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .animation(Motion.base, value: app.recents.entries)
         }
-        .padding(.horizontal, theme.spacing.xxl)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .animation(Motion.base, value: app.recents.entries)
     }
 }
 
 private struct DropZone: View {
     let targeted: Bool
     let loading: Bool
+    let compact: Bool
     @Environment(AppModel.self) private var app
     @Environment(\.theme) private var theme
 
@@ -61,9 +65,9 @@ private struct DropZone: View {
                 .font(theme.font(.caption))
                 .foregroundStyle(theme.colors.textTertiary)
         }
-        .padding(theme.spacing.xxl)
+        .padding(compact ? theme.spacing.xl : theme.spacing.xxl)
         .frame(maxWidth: 560)
-        .frame(minHeight: 280)
+        .frame(minHeight: compact ? nil : 280)
         .background {
             RoundedRectangle(cornerRadius: theme.radii.dropZone, style: .continuous)
                 .fill(targeted ? theme.colors.accent.opacity(0.08) : theme.colors.controlFill.opacity(0.5))
