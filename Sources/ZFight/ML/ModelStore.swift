@@ -61,7 +61,7 @@ final class ModelStore {
         return model.files.reduce(0) { sum, f in
             let url = stagingURL(id).appendingPathComponent(f.path)
             let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int64) ?? 0
-            return sum + (size ?? 0)
+            return sum + size
         }
     }
 
@@ -92,10 +92,17 @@ final class ModelStore {
     private func performInstall(_ model: ModelInfo) async throws {
         let staging = stagingURL(model.id)
         downloads[model.id] = Download(received: partialBytes(model.id), total: model.bytes)
-        defer { downloads[model.id] = nil; activeDownloaders[model.id] = nil }
+        defer {
+            // The downloader has closed its handle. Clean up before the row
+            // reads partialBytes again or a new install reuses this directory.
+            if cancelled.remove(model.id) != nil { try? FileManager.default.removeItem(at: staging) }
+            activeDownloaders[model.id] = nil
+            downloads[model.id] = nil
+        }
 
         var doneBefore: Int64 = 0
         for file in model.files {
+            try Task.checkCancellation()
             let dest = staging.appendingPathComponent(file.path)
             try FileManager.default.createDirectory(at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)
             let base = doneBefore
@@ -126,6 +133,8 @@ final class ModelStore {
         downloads[model.id]?.phase = .compiling
         let package = staging.appendingPathComponent(model.package)
         let compiled = try await MLModel.compileModel(at: package)
+        defer { try? FileManager.default.removeItem(at: compiled) }
+        try Task.checkCancellation()
         let dest = compiledURL(model.id)
         try? FileManager.default.removeItem(at: dest)
         try FileManager.default.moveItem(at: compiled, to: dest)
@@ -138,13 +147,6 @@ final class ModelStore {
         cancelled.insert(id)
         activeDownloaders[id]?.cancel()
         installTasks[id]?.cancel()
-        downloads[id] = nil
-        let staging = stagingURL(id)
-        // Give the delegate a moment to close its file handle before deleting.
-        Task {
-            try? await Task.sleep(for: .milliseconds(200))
-            try? FileManager.default.removeItem(at: staging)
-        }
     }
 
     func delete(_ id: String) {
@@ -205,7 +207,7 @@ final class RangeDownloader: NSObject, URLSessionDataDelegate, @unchecked Sendab
         let fm = FileManager.default
         if !fm.fileExists(atPath: destination.path) { fm.createFile(atPath: destination.path, contents: nil) }
         let existing = (try? fm.attributesOfItem(atPath: destination.path)[.size] as? Int64) ?? 0
-        received = existing ?? 0
+        received = existing
         if received == expectedSize { onProgress(received); return }
         if received > expectedSize {
             try Data().write(to: destination)

@@ -67,6 +67,7 @@ final class ModelRuntime {
         config.computeUnits = units
         let url = store.compiledURL(info.id)
         let model = try await MLModel.load(contentsOf: url, configuration: config)
+        try Task.checkCancellation()
         let after = currentMemoryFootprint()
         let entry = Loaded(id: info.id, name: info.name, model: model, units: units,
                            memory: after > before ? after - before : 0,

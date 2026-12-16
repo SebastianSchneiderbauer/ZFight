@@ -323,6 +323,8 @@ private struct ModelRow: View {
     @Environment(AppModel.self) private var app
     @Environment(\.theme) private var theme
 
+    @ViewState private var downloadError: String?
+
     var body: some View {
         let installed = app.store.isInstalled(model.id)
         let download = app.store.downloads[model.id]
@@ -343,8 +345,10 @@ private struct ModelRow: View {
                     }
                 }
                 .font(theme.font(.caption)).foregroundStyle(theme.colors.textTertiary)
-                if let d = download {
-                    ProgressTrack(fraction: d.phase == .downloading ? d.progress : nil).frame(height: 3).padding(.top, 3)
+                if let error = downloadError, download == nil, !installed {
+                    Text(error).font(theme.font(.caption)).foregroundStyle(theme.colors.danger)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .transition(.opacity)
                 }
             }
             Spacer()
@@ -355,7 +359,15 @@ private struct ModelRow: View {
                 Button("Delete") { delete() }
                     .buttonStyle(ZButtonStyle(kind: .destructive, compact: true))
             } else {
-                Button(partial > 0 ? "Resume" : "Download") { Task { try? await app.store.install(model) } }
+                Button(partial > 0 ? "Resume" : "Download") {
+                    downloadError = nil
+                    Task {
+                        do { try await app.store.install(model) }
+                        catch is CancellationError {}
+                        catch ModelStore.StoreError.cancelled {}
+                        catch { downloadError = error.localizedDescription }
+                    }
+                }
                     .buttonStyle(ZButtonStyle(kind: .secondary, compact: true))
                     .help(partial > 0 ? "\(Format.bytes(partial)) already downloaded" : "Download \(Format.bytes(model.bytes)) from huggingface.co")
             }
@@ -367,6 +379,16 @@ private struct ModelRow: View {
         .padding(.horizontal, theme.spacing.m)
         .padding(.vertical, 10)
         .overlay(alignment: .bottom) { theme.colors.hairline.frame(height: 1).padding(.leading, theme.spacing.m) }
+        .overlay(alignment: .bottom) {
+            if let d = download {
+                ProgressTrack(fraction: d.phase == .downloading ? d.progress : nil)
+                    .frame(height: theme.spacing.xxs)
+                    .padding(.horizontal, theme.spacing.m)
+                    .padding(.bottom, theme.spacing.xs)
+                    .transition(.opacity)
+            }
+        }
+        .animation(Motion.base, value: downloadError)
         .animation(Motion.base, value: download?.phase)
         .animation(Motion.base, value: installed)
     }
