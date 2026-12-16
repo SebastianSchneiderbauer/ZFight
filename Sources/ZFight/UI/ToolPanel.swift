@@ -25,7 +25,9 @@ struct ToolPanel: View {
             .padding(.top, theme.layout.topBar + theme.spacing.l)
             .padding(.bottom, theme.spacing.xl)
             .id(session.view.tool)
-            .transition(.opacity)
+            .transition(Motion.reduce ? .opacity : .asymmetric(
+                insertion: .opacity.combined(with: .offset(y: 6)),
+                removal: .opacity.animation(.easeOut(duration: 0.08))))
         }
         .scrollIndicators(.never)
         .background {
@@ -48,8 +50,10 @@ private struct OverviewSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: theme.spacing.l) {
             SectionTitle("Tools")
-            ToolRow(tool: .cutout, key: "B", done: session.cutoutRaw != nil) { app.run(.cutout) }
-            ToolRow(tool: .depth, key: "D", done: session.depthRaw != nil) { app.run(.depth) }
+            // One primary action: the first tool not yet run.
+            ToolRow(tool: .cutout, key: "B", done: session.cutoutRaw != nil, primary: session.cutoutRaw == nil) { app.run(.cutout) }
+            ToolRow(tool: .depth, key: "D", done: session.depthRaw != nil,
+                    primary: session.cutoutRaw != nil && session.depthRaw == nil) { app.run(.depth) }
             Text("Results stay cached while this image is open, so switching views never runs a model again.")
                 .font(theme.font(.caption))
                 .foregroundStyle(theme.colors.textTertiary)
@@ -62,6 +66,7 @@ private struct ToolRow: View {
     let tool: Tool
     let key: String
     let done: Bool
+    let primary: Bool
     let action: () -> Void
     @Environment(\.theme) private var theme
 
@@ -72,10 +77,10 @@ private struct ToolRow: View {
                     .frame(width: 18)
                 Text(done ? "Run \(tool.shortTitle.lowercased()) again" : tool.title)
                 Spacer()
-                KeyCap(key)
+                Text(key).font(theme.font(.mono)).opacity(0.6)
             }
         }
-        .buttonStyle(ZButtonStyle(kind: done ? .secondary : .primary, fullWidth: true))
+        .buttonStyle(ZButtonStyle(kind: primary ? .primary : .secondary, fullWidth: true))
     }
 }
 
@@ -89,9 +94,9 @@ private struct CutoutSection: View {
     var body: some View {
         @Bindable var s = session
         VStack(alignment: .leading, spacing: theme.spacing.l) {
-            HStack {
+            VStack(alignment: .leading, spacing: 2) {
                 SectionTitle("Background removal")
-                if let info = session.cutoutInfo { ResultBadge(info: info) }
+                if let info = session.cutoutInfo { ResultBadge(info: info).transition(.opacity) }
             }
             QualityChip(tool: .cutout, session: session)
 
@@ -192,9 +197,9 @@ private struct DepthSection: View {
     var body: some View {
         @Bindable var s = session
         VStack(alignment: .leading, spacing: theme.spacing.l) {
-            HStack {
+            VStack(alignment: .leading, spacing: 2) {
                 SectionTitle("Depth map")
-                if let info = session.depthInfo { ResultBadge(info: info) }
+                if let info = session.depthInfo { ResultBadge(info: info).transition(.opacity) }
             }
             QualityChip(tool: .depth, session: session)
 

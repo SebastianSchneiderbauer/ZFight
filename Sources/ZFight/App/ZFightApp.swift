@@ -4,44 +4,34 @@ import SwiftUI
 @main
 struct ZFightApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    @Environment(\.colorScheme) private var systemScheme
 
     var body: some Scene {
-        let app = delegate.app
-        Window("ZFight", id: "main") {
-            Root(content: MainView())
-                .environment(delegate.canvas)
-        }
-        .windowStyle(.hiddenTitleBar)
-        .windowResizability(.contentMinSize)
-        .defaultSize(width: 1280, height: 820)
-        .commands { AppCommands(app: app, canvas: delegate.canvas) }
-
+        // The main window is an AppKit window owned by the delegate (see AppDelegate.showMainWindow),
+        // so it opens reliably when ZFight is launched to open a file. SwiftUI provides Settings and menus.
         Settings {
-            Root(content: SettingsView())
+            Root(app: delegate.app, content: SettingsView())
                 .environment(delegate.canvas)
         }
         .windowResizability(.contentSize)
+        .commands { AppCommands(app: delegate.app, canvas: delegate.canvas) }
     }
 }
 
 /// Resolves the theme (scheme + accent) and hands it down.
-private struct Root<Content: View>: View {
+struct Root<Content: View>: View {
+    let app: AppModel
     let content: Content
     @Environment(\.colorScheme) private var scheme
-    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
-        let app = delegate.app
         let appearance = app.settings.stored.appearance
         let dark = appearance == .system ? scheme == .dark : appearance == .dark
+        let theme = Theme(file: app.themeFile, dark: dark, accentID: app.settings.stored.accent)
         content
             .environment(app)
-            .environment(\.theme, Theme(file: app.themeFile, dark: dark, accentID: app.settings.stored.accent))
+            .environment(\.theme, theme)
             .preferredColorScheme(appearance == .system ? nil : (appearance == .dark ? .dark : .light))
-            .tint(Theme(file: app.themeFile, dark: dark, accentID: app.settings.stored.accent).colors.accent)
-            .onAppear { app.openSettingsAction = { openSettings() } }
+            .tint(theme.colors.accent)
     }
 }
 
@@ -52,9 +42,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var pendingURLs: [URL] = []
     private var launched = false
 
+    private var window: NSWindow?
+
     @MainActor
     func applicationDidFinishLaunching(_ notification: Notification) {
         launched = true
+        app.openSettingsAction = { NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil) }
+        showMainWindow()
         // A file path passed on the command line.
         let args = CommandLine.arguments.dropFirst().filter { !$0.hasPrefix("-") }
         if let path = args.first {
@@ -95,6 +89,40 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
+    @MainActor
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        showMainWindow()
+        return true
+    }
+
+    /// Creates (once) and shows the main window: full-size content under a transparent title bar,
+    /// so the canvas runs edge to edge and the traffic lights float over the top bar.
+    @MainActor
+    func showMainWindow() {
+        if let window {
+            window.makeKeyAndOrderFront(nil)
+            return
+        }
+        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 820),
+                         styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                         backing: .buffered, defer: false)
+        w.identifier = NSUserInterfaceItemIdentifier("main")
+        w.title = "ZFight"
+        w.titleVisibility = .hidden
+        w.titlebarAppearsTransparent = true
+        w.isMovableByWindowBackground = false
+        w.minSize = NSSize(width: 760, height: 520)
+        w.isReleasedWhenClosed = false
+        w.tabbingMode = .disallowed
+        w.collectionBehavior.insert(.fullScreenPrimary)
+        w.contentView = NSHostingView(rootView: Root(app: app, content: MainView()).environment(canvas))
+        if !w.setFrameUsingName("ZFightMain") { w.center() }
+        w.setFrameAutosaveName("ZFightMain")
+        window = w
+        w.makeKeyAndOrderFront(nil)
+        NSApp.activate()
+    }
 
     /// Keys that menus can't express: Space held to show the original, Esc to cancel.
     @MainActor

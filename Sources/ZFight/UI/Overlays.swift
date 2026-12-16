@@ -23,7 +23,7 @@ struct SplitHandle: View {
                 .scaleEffect(dragging ? 1.12 : 1)
                 .shadow(color: .black.opacity(0.3), radius: 4, y: 1)
                 .position(x: x, y: r.midY)
-                .gesture(DragGesture(coordinateSpace: .local)
+                .gesture(DragGesture(coordinateSpace: .named("canvasOverlay"))
                     .onChanged { g in
                         dragging = true
                         session.split = ((g.location.x - r.minX) / max(1, r.width)).clamped(0, 1)
@@ -37,6 +37,8 @@ struct SplitHandle: View {
                 .position(x: max(r.minX + 36, x - 40), y: r.minY + 16)
                 .opacity(session.split > 0.12 ? 1 : 0)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .coordinateSpace(name: "canvasOverlay")
         .animation(Motion.snap, value: dragging)
         .transition(.opacity)
         .accessibilityElement()
@@ -141,7 +143,7 @@ struct ConsentCard: View {
             }
         }
         .padding(theme.spacing.l)
-        .frame(width: 400)
+        .frame(width: 460)
         .surface(theme)
     }
 
