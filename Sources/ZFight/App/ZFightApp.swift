@@ -122,7 +122,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         w.isReleasedWhenClosed = false
         w.tabbingMode = .disallowed
         w.collectionBehavior.insert(.fullScreenPrimary)
-        w.contentView = NSHostingView(rootView: Root(app: app, content: MainView()).environment(canvas))
+        // AppKit owns the outer minimum. A second constraint from the hosting
+        // view would add the transparent title bar's safe area to that height.
+        let host = NSHostingView(rootView: Root(app: app, content: MainView()).environment(canvas))
+        host.sizingOptions = []
+        w.contentView = host
         if !w.setFrameUsingName("ZFightMain") { w.center() }
         w.setFrameAutosaveName("ZFightMain")
         window = w

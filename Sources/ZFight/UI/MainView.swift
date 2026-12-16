@@ -38,10 +38,10 @@ struct MainView: View {
 
             ToastStack()
                 .frame(maxHeight: .infinity, alignment: .bottom)
-                .padding(.bottom, 20)
+                .padding(.bottom, theme.spacing.xl + (app.runtime.loaded.isEmpty ? 0 : theme.spacing.xxl))
+                .padding(.horizontal, theme.spacing.m)
                 .padding(.trailing, panelOpen ? theme.layout.panelWidth : 0)
         }
-        .frame(minWidth: 760, minHeight: 520)
         .onDrop(of: [.fileURL], isTargeted: $dropTargeted) { providers in
             handleDrop(providers)
         }

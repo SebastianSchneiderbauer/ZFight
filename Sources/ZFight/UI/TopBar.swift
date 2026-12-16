@@ -7,8 +7,8 @@ struct TopBar: View {
 
     var body: some View {
         GeometryReader { geo in
-            bar(maxTitleWidth: geo.size.width / 2 - theme.layout.trafficLightInset
-                - theme.layout.panelWidth / 2 - theme.spacing.l)
+            bar(maxTitleWidth: max(0, geo.size.width / 2 - theme.layout.trafficLightInset
+                - theme.layout.panelWidth / 2 - theme.spacing.l))
         }
         .frame(height: theme.layout.topBar)
         .ignoresSafeArea()
@@ -31,8 +31,7 @@ struct TopBar: View {
                         .font(theme.font(.caption))
                         .foregroundStyle(theme.colors.textTertiary)
                 }
-                .frame(maxWidth: 220, alignment: .leading)
-                .frame(maxWidth: maxTitleWidth, alignment: .leading)
+                .frame(maxWidth: min(220, maxTitleWidth), alignment: .leading)
                 .transition(Motion.presence(from: .leading))
             } else {
                 Text("ZFight")
