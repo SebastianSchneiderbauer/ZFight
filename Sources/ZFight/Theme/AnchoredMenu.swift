@@ -5,11 +5,19 @@ import SwiftUI
 /// and draws the menu above both the Metal view and the inspector.
 @MainActor @Observable
 final class AnchoredMenu {
-    enum Trigger: Hashable { case compare, quality(Tool) }
+    enum Trigger: Hashable { case quality(Tool), font }
     struct Item {
         let title: String
         let detail: String?
+        var font: Font? = nil
         let choose: () -> Void
+
+        init(title: String, detail: String?, font: Font? = nil, choose: @escaping () -> Void) {
+            self.title = title
+            self.detail = detail
+            self.font = font
+            self.choose = choose
+        }
     }
 
     private(set) var trigger: Trigger?
@@ -113,7 +121,7 @@ private struct MenuSurface: View {
                         .foregroundStyle(theme.colors.accent)
                         .opacity(index == menu.selected ? 1 : 0)
                     VStack(alignment: .leading, spacing: spacing.xxs) {
-                        Text(item.title).font(theme.font(.body)).foregroundStyle(theme.colors.textPrimary)
+                        Text(item.title).font(item.font ?? theme.font(.body)).foregroundStyle(theme.colors.textPrimary)
                         if let detail = item.detail {
                             Text(detail).font(theme.font(.caption)).foregroundStyle(theme.colors.textSecondary)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -137,7 +145,7 @@ private struct MenuSurface: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityHidden(true)
-        .background(MenuAccessibility(menu: menu, title: source == .compare ? "Compare" : "Quality")
+        .background(MenuAccessibility(menu: menu, title: source == .font ? "Font" : "Quality")
             .allowsHitTesting(false))
         .padding(spacing.xs)
         .frame(width: width)

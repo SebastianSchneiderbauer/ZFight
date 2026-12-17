@@ -272,7 +272,7 @@ final class AppModel {
                     s.depthInfo = info
                 }
                 animate(.base) { s.job = nil }
-                self.pulse(tool == .cutout ? (s.view == .matte ? .matte : .cutout) : .depth)
+                self.pulse(tool == .cutout ? .cutout : .depth)
             } catch is CancellationError {
                 if s.job?.id == jobID { animate(.base) { s.job = nil } }
             } catch ModelStore.StoreError.cancelled {
@@ -321,6 +321,15 @@ final class AppModel {
     func setView(_ v: ViewKind) {
         guard let s = session, s.view != v else { return }
         animate(.spatial) { s.view = v }
+    }
+
+    /// Switches the depth view to a preview (parallax or text), or back to the map.
+    func toggleDepthPreview(_ preview: DepthPreview) {
+        guard let s = session, s.depthRaw != nil else { return }
+        animate(.base) {
+            s.depthPreview = s.depthPreview == preview ? .map : preview
+            if s.depthPreview != .map { s.view = .depth }
+        }
     }
 
     func togglePanel() {

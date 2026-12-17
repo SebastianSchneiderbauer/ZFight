@@ -20,7 +20,6 @@ struct TopBar: View {
 
             HStack(spacing: theme.spacing.s) {
                 if let s = app.session {
-                    CompareButton(session: s)
                     if s.currentOutput != nil {
                         IconButton(symbol: "doc.on.doc", help: "Copy \(s.currentOutput?.title.lowercased() ?? "") (⌘C)") { app.copyCurrent() }
                             .transition(Motion.presence(anchor: .trailing))
@@ -137,32 +136,6 @@ struct ViewSwitcher: View {
             selection: Binding(get: { session.view }, set: { app.setView($0) }),
             pulse: app.finishedPulse,
             dimmed: { !session.hasResult($0) })
-        .help("Switch view (1–4). Hold Space to see the original.")
-    }
-}
-
-struct CompareButton: View {
-    let session: Session
-    @Environment(AppModel.self) private var app
-
-    var body: some View {
-        IconButton(symbol: session.compare == .sideBySide ? "rectangle.split.2x1" : "square.split.2x1",
-                   help: "Compare with the original", active: session.compare != .off || app.menu.trigger == .compare) {
-            let modes = CompareMode.allCases
-            app.menu.toggle(.compare, items: modes.map { mode in
-                AnchoredMenu.Item(title: mode.title, detail: detail(mode)) {
-                    animate(.spatial) { session.compare = mode }
-                }
-            }, selected: modes.firstIndex(of: session.compare) ?? 0)
-        }
-        .menuAnchor(.compare)
-    }
-
-    private func detail(_ mode: CompareMode) -> String? {
-        switch mode {
-        case .off: "Hold Space to peek at the original"
-        case .split: "Drag the divider (\\)"
-        case .sideBySide: "Original and result together"
-        }
+        .help("Switch view (1–3). Hold Space to see the original.")
     }
 }

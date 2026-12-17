@@ -63,6 +63,9 @@ final class CanvasMTKView: MTKView {
 
     // Caches
     private var backdropCache: (UUID, CIImage)?
+    private var presetBackdropCache: (BackdropPreset, CGRect, CIImage)?
+    /// Dragging the depth-preview text: pointer start (image px) and the text's starting centre.
+    private var textDrag: (start: CGPoint, center: CGPoint)?
     private var userBackdropCache: (URL, UUID, CIImage)?
     private lazy var queue = GPU.device.makeCommandQueue()!
     private var dragOrigin: (NSPoint, Double, Double)?
@@ -348,10 +351,11 @@ final class CanvasMTKView: MTKView {
         let raw: String
         switch view {
         case .original: raw = "o"
-        case .cutout, .matte: raw = s.cutoutRaw.map { "c\(ObjectIdentifier($0).hashValue)" } ?? "none"
+        case .cutout: raw = s.cutoutRaw.map { "c\(ObjectIdentifier($0).hashValue)" } ?? "none"
         case .depth: raw = s.depthRaw.map { "d\(ObjectIdentifier($0).hashValue)" } ?? "none"
         }
-        let key = "\(view.rawValue)"
+        // A change of depth preview (map ↔ text) crossfades instead of wiping.
+        let key = "\(view.rawValue)\(view == .depth ? s.depthPreview.rawValue : "")"
         if changed {
             transition = nil
         } else if let previous = lastContent, key == contentKey, raw != rawKey, raw != "none" {
@@ -408,6 +412,11 @@ final class CanvasMTKView: MTKView {
             c.width = Float(8 * backing)
             c.sharpness = 1
             return c.outputImage!.cropped(to: imageRect)
+        case .preset(let preset):
+            if presetBackdropCache?.0 != preset || presetBackdropCache?.1 != extent {
+                presetBackdropCache = (preset, extent, Processing.materializeRGBA(Processing.backdrop(preset, extent: extent)))
+            }
+            return presetBackdropCache!.2.transformed(by: t)
         case .color(let cg):
             return CIImage(color: CIColor(cgColor: cg)).cropped(to: extent).transformed(by: t)
         case .blurred:
@@ -541,11 +550,34 @@ final class CanvasMTKView: MTKView {
             toggleFit(around: drawablePoint(event))
             return
         }
+        if let s = session, let p = imagePoint(drawablePoint(event)), textHit(s, p) {
+            textDrag = (p, s.depthText.center)
+            NSCursor.closedHand.push()
+            return
+        }
         dragOrigin = (event.locationInWindow, cx.value, cy.value)
         NSCursor.closedHand.push()
     }
 
+    /// The image pixel under a drawable point, in the result pane (y up).
+    private func imagePoint(_ p: CGPoint) -> CGPoint? {
+        guard let center = paneCenters().last else { return nil }
+        return CGPoint(x: (p.x - center.x) / zoom.value + cx.value, y: (p.y - center.y) / zoom.value + cy.value)
+    }
+
+    private func textHit(_ s: Session, _ p: CGPoint) -> Bool {
+        guard s.view == .depth, s.depthPreview == .text, !s.showOriginal, s.depthRaw != nil, let r = s.textRect else { return false }
+        return r.insetBy(dx: -8 * backing / zoom.value, dy: -8 * backing / zoom.value).contains(p)
+    }
+
     override func mouseDragged(with event: NSEvent) {
+        if let drag = textDrag, let s = session, let p = imagePoint(drawablePoint(event)) {
+            let size = imageSize
+            s.depthText.center = CGPoint(x: (drag.center.x + (p.x - drag.start.x) / size.width).clamped(0, 1),
+                                         y: (drag.center.y + (p.y - drag.start.y) / size.height).clamped(0, 1))
+            requestDraw()
+            return
+        }
         guard let (origin, x0, y0) = dragOrigin else { return }
         fitMode = false
         let dx = (event.locationInWindow.x - origin.x) * backing / zoom.value
@@ -556,8 +588,9 @@ final class CanvasMTKView: MTKView {
     }
 
     override func mouseUp(with event: NSEvent) {
-        if dragOrigin != nil { NSCursor.pop() }
+        if dragOrigin != nil || textDrag != nil { NSCursor.pop() }
         dragOrigin = nil
+        textDrag = nil
     }
 
     private func toggleFit(around p: CGPoint) {
@@ -577,6 +610,10 @@ final class CanvasMTKView: MTKView {
             tiltX.target = Double((p.x - a.midX) / a.width).clamped(-0.5, 0.5) * 2
             tiltY.target = Double((p.y - a.midY) / a.height).clamped(-0.5, 0.5) * -2
             setAnimating(true)
+        }
+        // The depth-preview text can be grabbed.
+        if textDrag == nil, dragOrigin == nil, session.depthPreview == .text, session.view == .depth {
+            if let ip = imagePoint(p), textHit(session, ip) { NSCursor.openHand.set() } else { NSCursor.arrow.set() }
         }
         // Inspector: value under the pointer.
         let center = paneCenters().last!

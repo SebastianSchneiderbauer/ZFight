@@ -21,7 +21,7 @@ import Testing
             let handled = menu.handle(event)
             #expect(handled)
         }
-        menu.toggle(.compare, items: items, selected: 0)
+        menu.toggle(.font, items: items, selected: 0)
         try press(126)
         #expect(menu.highlight == 2)
         try press(125)

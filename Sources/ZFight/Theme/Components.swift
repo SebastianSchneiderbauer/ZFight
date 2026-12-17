@@ -152,16 +152,18 @@ struct ChipMenu<Value: Hashable>: View {
     let label: String?
     let options: [(value: Value, title: String, detail: String?)]
     @Binding var selection: Value
-    let tool: Tool
+    let trigger: AnchoredMenu.Trigger
+    /// Optional per-option font, e.g. to show each font in its own face.
+    var optionFont: ((Value) -> Font?)? = nil
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var app
     @ViewState private var hover = false
 
     var body: some View {
-        let open = app.menu.trigger == .quality(tool)
+        let open = app.menu.trigger == trigger
         Button {
-            app.menu.toggle(.quality(tool), items: options.map { option in
-                AnchoredMenu.Item(title: option.title, detail: option.detail) { selection = option.value }
+            app.menu.toggle(trigger, items: options.map { option in
+                AnchoredMenu.Item(title: option.title, detail: option.detail, font: optionFont?(option.value)) { selection = option.value }
             }, selected: options.firstIndex { $0.value == selection } ?? 0)
         } label: {
             HStack(spacing: theme.spacing.xs) {
@@ -184,7 +186,7 @@ struct ChipMenu<Value: Hashable>: View {
         .buttonStyle(PressScaleStyle())
         .onHover { hover = $0 }
         .animation(Motion.snap, value: hover)
-        .menuAnchor(.quality(tool))
+        .menuAnchor(trigger)
         .accessibilityLabel(label ?? "")
         .accessibilityValue(options.first { $0.value == selection }?.title ?? "")
     }

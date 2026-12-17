@@ -133,3 +133,32 @@ import Testing
         #expect(bytes[3] == 0 && bytes[7] == 255)
     }
 }
+
+@Suite struct DepthTextTests {
+    /// Text at depth 0.5: hidden where the scene is nearer (0.8), shown where it is farther (0.2).
+    @Test func nearerSceneCoversText() {
+        let w = 40, h = 20
+        var near = [Float](repeating: 0.2, count: w * h)
+        for y in 0..<h { for x in 20..<w { near[y * w + x] = 0.8 } }   // right half is near
+        let nearness = Processing.grayImage(near, width: w, height: h)
+        let photo = CIImage(color: CIColor(red: 0, green: 0, blue: 1)).cropped(to: CGRect(x: 0, y: 0, width: w, height: h))
+        let text = CIImage(color: CIColor(red: 1, green: 0, blue: 0)).cropped(to: CGRect(x: 0, y: 0, width: w, height: h))
+        let out = Processing.placeAtDepth(text, over: photo, nearness: nearness, level: 0.5)
+        var px = [Float](repeating: 0, count: w * h * 4)
+        GPU.context.render(out, toBitmap: &px, rowBytes: w * 16, bounds: out.extent, format: .RGBAf, colorSpace: nil)
+        let left = 10 * 4 + 10 * w * 4, right = 30 * 4 + 10 * w * 4
+        #expect(px[left] > 0.9 && px[left + 2] < 0.1)    // far side: text shows (red)
+        #expect(px[right] < 0.1 && px[right + 2] > 0.9)  // near side: photo covers it (blue)
+    }
+
+    @Test func textRendersAtRequestedCapHeight() throws {
+        let img = try #require(Processing.textImage("H", fontName: "Didot-Bold", capHeight: 100, rgb: (1, 1, 1)))
+        #expect(img.extent.height > 100 && img.extent.height < 200)
+        #expect(Processing.textImage("   ", fontName: "Didot-Bold", capHeight: 100, rgb: (1, 1, 1)) == nil)
+    }
+
+    @Test func presetsCoverTheFrame() {
+        let e = CGRect(x: 0, y: 0, width: 64, height: 48)
+        for p in BackdropPreset.allCases { #expect(Processing.backdrop(p, extent: e).extent == e) }
+    }
+}

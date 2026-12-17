@@ -147,7 +147,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let app = self.app
             guard let window = event.window, AppDelegate.isMain(window) else { return event }
             if app.menu.handle(event) { return nil }
-            if window.firstResponder is NSText { return event }
+            if let editor = window.firstResponder as? NSText {
+                // Typing goes to the field, not to single-key menu shortcuts like B, D or 1.
+                let mods = event.modifierFlags.intersection([.command, .control])
+                if event.type == .keyDown, mods.isEmpty, event.keyCode != 53 {
+                    editor.keyDown(with: event)
+                    return nil
+                }
+                return event
+            }
             let plain = event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting([.capsLock, .numericPad, .function]).isEmpty
             switch event.keyCode {
             case 49 where plain: // Space
@@ -162,7 +170,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 if app.confirmations[.main] != nil { return event }
                 if app.consent != nil { app.declineDownload(); return nil }
                 if app.session?.job != nil { app.cancelJob(); return nil }
-                if app.session?.parallax == true { animate(.base) { app.session?.parallax = false }; return nil }
+                if let s = app.session, s.depthPreview != .map { animate(.base) { s.depthPreview = .map }; return nil }
                 return event
             default:
                 return event
@@ -261,15 +269,12 @@ struct AppCommands: Commands {
             }
             .keyboardShortcut("\\", modifiers: [.shift])
             .disabled(noImage)
-            Button("Parallax preview") {
-                guard let s = app.session else { return }
-                animate(.base) {
-                    s.parallax.toggle()
-                    if s.parallax { s.view = .depth }
-                }
-            }
-            .keyboardShortcut("p", modifiers: [])
-            .disabled(noImage || app.session?.depthRaw == nil)
+            Button("Parallax preview") { app.toggleDepthPreview(.parallax) }
+                .keyboardShortcut("p", modifiers: [])
+                .disabled(noImage || app.session?.depthRaw == nil)
+            Button("Text preview") { app.toggleDepthPreview(.text) }
+                .keyboardShortcut("t", modifiers: [])
+                .disabled(noImage || app.session?.depthRaw == nil)
             Divider()
             Button("Options panel") { app.togglePanel() }
                 .keyboardShortcut("i", modifiers: [.command, .option])

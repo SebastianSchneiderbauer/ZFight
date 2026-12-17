@@ -3,23 +3,89 @@ import Foundation
 import Observation
 
 enum ViewKind: Int, CaseIterable, Identifiable {
-    case original = 1, cutout, matte, depth
+    case original = 1, cutout, depth
     var id: Int { rawValue }
     var title: String {
         switch self {
         case .original: "Original"
         case .cutout: "Cutout"
-        case .matte: "Matte"
         case .depth: "Depth"
         }
     }
     var tool: Tool? {
         switch self {
         case .original: nil
-        case .cutout, .matte: .cutout
+        case .cutout: .cutout
         case .depth: .depth
         }
     }
+}
+
+/// How the depth view shows its result: the map itself, or one of the try-it-out previews.
+enum DepthPreview: String, CaseIterable, Identifiable {
+    case map, parallax, text
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .map: "Map"
+        case .parallax: "Parallax"
+        case .text: "Text"
+        }
+    }
+}
+
+/// Text placed at a depth in the photo, to try the depth map out. Preview only, never exported.
+struct DepthText: Equatable {
+    enum Font: String, CaseIterable, Identifiable {
+        case didot, bodoni, snell, futura, avenir, copperplate, signPainter
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .didot: "Didot"
+            case .bodoni: "Bodoni"
+            case .snell: "Snell Roundhand"
+            case .futura: "Futura Condensed"
+            case .avenir: "Avenir Heavy"
+            case .copperplate: "Copperplate"
+            case .signPainter: "SignPainter"
+            }
+        }
+        var postScriptName: String {
+            switch self {
+            case .didot: "Didot-Bold"
+            case .bodoni: "BodoniSvtyTwoITCTT-Bold"
+            case .snell: "SnellRoundhand-Black"
+            case .futura: "Futura-CondensedExtraBold"
+            case .avenir: "AvenirNext-Heavy"
+            case .copperplate: "Copperplate-Bold"
+            case .signPainter: "SignPainter-HouseScript"
+            }
+        }
+    }
+    enum Ink: String, CaseIterable, Identifiable {
+        case white, black, gold, coral
+        var id: String { rawValue }
+        var title: String { rawValue.capitalized }
+        /// Content colours (they paint the photo), so they live here rather than in the UI theme.
+        var rgb: (Double, Double, Double) {
+            switch self {
+            case .white: (1, 1, 1)
+            case .black: (0.05, 0.05, 0.06)
+            case .gold: (0.96, 0.78, 0.36)
+            case .coral: (1, 0.42, 0.38)
+            }
+        }
+    }
+
+    var text = "Hello"
+    var font: Font = .didot
+    /// Cap height as a share of the image height.
+    var size = 0.22
+    /// Centre, as a share of the image (x right, y up).
+    var center = CGPoint(x: 0.5, y: 0.5)
+    /// 0 = far, 1 = near. Anything nearer than this covers the text.
+    var depth = 0.8
+    var ink: Ink = .white
 }
 
 enum CompareMode: String, CaseIterable, Identifiable {
@@ -27,7 +93,7 @@ enum CompareMode: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .off: "Off"
+        case .off: "Single"
         case .split: "Split"
         case .sideBySide: "Side by side"
         }
@@ -80,16 +146,26 @@ final class Session {
 
     var view: ViewKind = .original
     var compare: CompareMode = .off {
-        didSet { if compare != .off && parallax { parallax = false } }
+        didSet { if compare != .off && depthPreview == .parallax { depthPreview = .map } }
     }
     var activeCompare: CompareMode {
         view != .original && hasResult(view) && !showOriginal ? compare : .off
     }
     var split: Double = 0.5
     var showOriginal = false
-    var parallax = false {
-        didSet { if parallax && compare != .off { compare = .off } }
+    var depthPreview: DepthPreview = .map {
+        didSet {
+            if depthPreview == .parallax && compare != .off { compare = .off }
+            if depthPreview != oldValue { revision += 1 }
+        }
     }
+    /// The parallax preview is one of the depth previews.
+    var parallax: Bool {
+        get { depthPreview == .parallax }
+        set { depthPreview = newValue ? .parallax : (depthPreview == .parallax ? .map : depthPreview) }
+    }
+    var depthText = DepthText() { didSet { if depthText != oldValue { revision += 1 } } }
+    private var textCache: (key: String, image: CIImage)?
     var background: BackgroundPreview = .checkerboard
     var backgroundImage: CIImage?
 
@@ -151,7 +227,7 @@ final class Session {
     func hasResult(_ view: ViewKind) -> Bool {
         switch view {
         case .original: true
-        case .cutout, .matte: cutoutRaw != nil
+        case .cutout: cutoutRaw != nil
         case .depth: depthRaw != nil
         }
     }
@@ -186,9 +262,39 @@ final class Session {
         switch view {
         case .original: image.ciImage
         case .cutout: cutout
-        case .matte: matte
-        case .depth: depthDisplay
+        case .depth: depthPreview == .text ? textPreview : depthDisplay
         }
+    }
+
+    // MARK: Text at a depth
+
+    /// The text, rendered once per change of wording, font, size or ink, at the image's scale.
+    private var textImage: CIImage? {
+        let t = depthText
+        let px = max(8, t.size * image.ciImage.extent.height)
+        let key = "\(t.text)|\(t.font.rawValue)|\(Int(px))|\(t.ink.rawValue)"
+        if let textCache, textCache.key == key { return textCache.image }
+        let img = Processing.textImage(t.text, fontName: t.font.postScriptName, capHeight: px, rgb: t.ink.rgb)
+        textCache = img.map { (key, $0) }
+        return img
+    }
+
+    /// Where the text sits, in image pixels (y up). Used for dragging it on the canvas.
+    var textRect: CGRect? {
+        guard let img = textImage else { return nil }
+        let e = image.ciImage.extent
+        let c = CGPoint(x: e.minX + depthText.center.x * e.width, y: e.minY + depthText.center.y * e.height)
+        return CGRect(x: c.x - img.extent.width / 2, y: c.y - img.extent.height / 2,
+                      width: img.extent.width, height: img.extent.height)
+    }
+
+    /// The photo with the text placed at its depth: nearer things cover it.
+    var textPreview: CIImage? {
+        guard let d = depth else { return nil }
+        guard let img = textImage, let rect = textRect else { return image.ciImage }
+        let placed = img.transformed(by: CGAffineTransform(translationX: rect.minX - img.extent.minX, y: rect.minY - img.extent.minY))
+        let nearness = depthOptions.invert ? Processing.affine(d, scale: -1, bias: 1) : d
+        return Processing.placeAtDepth(placed, over: image.ciImage, nearness: nearness, level: depthText.depth)
     }
 
     /// The output a view exports with Cmd+S.
@@ -196,7 +302,6 @@ final class Session {
         switch view {
         case .original: nil
         case .cutout: cutoutRaw == nil ? nil : .cutout
-        case .matte: cutoutRaw == nil ? nil : .matte
         case .depth: depthRaw == nil ? nil : (depthOptions.colorMap == .gray ? .depth : .depthColor)
         }
     }
@@ -205,7 +310,7 @@ final class Session {
     func inspect(at point: CGPoint) -> Double? {
         let source: CIImage?
         switch view {
-        case .cutout, .matte: source = matte
+        case .cutout: source = matte
         case .depth: source = depth
         case .original: source = nil
         }

@@ -1,3 +1,4 @@
+import AppKit
 import CoreImage
 import CoreImage.CIFilterBuiltins
 import Metal
@@ -70,8 +71,27 @@ struct DepthOptions: Equatable {
     var gamma: Double { pow(2, curve * 1.5) }
 }
 
+/// Ready-made backdrops to try a cutout against. Content colours, not UI colours.
+enum BackdropPreset: String, CaseIterable, Identifiable {
+    case white, black, studio, sunset, ocean, meadow
+    var id: String { rawValue }
+    var title: String { rawValue.capitalized }
+    /// Top and bottom colour (sRGB); a solid when they match. Studio is a radial glow.
+    var colors: ((Double, Double, Double), (Double, Double, Double)) {
+        switch self {
+        case .white: ((0.97, 0.97, 0.96), (0.97, 0.97, 0.96))
+        case .black: ((0.04, 0.04, 0.05), (0.04, 0.04, 0.05))
+        case .studio: ((0.62, 0.63, 0.66), (0.22, 0.23, 0.25))
+        case .sunset: ((1.0, 0.55, 0.35), (0.45, 0.18, 0.55))
+        case .ocean: ((0.38, 0.78, 0.95), (0.05, 0.22, 0.45))
+        case .meadow: ((0.80, 0.92, 0.55), (0.18, 0.45, 0.25))
+        }
+    }
+}
+
 enum BackgroundPreview: Equatable {
     case checkerboard
+    case preset(BackdropPreset)
     case color(CGColor)
     case blurred
     case image(URL)
@@ -79,6 +99,7 @@ enum BackgroundPreview: Equatable {
     var title: String {
         switch self {
         case .checkerboard: "Checkerboard"
+        case .preset(let p): p.title
         case .color: "Colour"
         case .blurred: "Blurred"
         case .image: "Image"
@@ -88,6 +109,7 @@ enum BackgroundPreview: Equatable {
     static func == (a: BackgroundPreview, b: BackgroundPreview) -> Bool {
         switch (a, b) {
         case (.checkerboard, .checkerboard), (.blurred, .blurred): true
+        case let (.preset(x), .preset(y)): x == y
         case let (.color(x), .color(y)): x == y
         case let (.image(x), .image(y)): x == y
         default: false
@@ -243,6 +265,64 @@ enum Processing {
         f.lumaSigma = 0.15
         let out = (f.outputImage ?? pre.transformed(by: CGAffineTransform(scaleX: k, y: k)))
         return materialize(clamp01(out.cropped(to: guide.extent)))
+    }
+
+    /// A preset backdrop filling `extent`.
+    static func backdrop(_ preset: BackdropPreset, extent: CGRect) -> CIImage {
+        let (top, bottom) = preset.colors
+        func c(_ v: (Double, Double, Double)) -> CIColor { CIColor(red: v.0, green: v.1, blue: v.2, alpha: 1, colorSpace: GPU.srgb)! }
+        if top == bottom { return CIImage(color: c(top)).cropped(to: extent) }
+        if preset == .studio {
+            let g = CIFilter.radialGradient()
+            g.center = CGPoint(x: extent.midX, y: extent.minY + extent.height * 0.62)
+            g.radius0 = Float(min(extent.width, extent.height) * 0.05)
+            g.radius1 = Float(max(extent.width, extent.height) * 0.75)
+            g.color0 = c(top)
+            g.color1 = c(bottom)
+            return g.outputImage!.cropped(to: extent)
+        }
+        let g = CIFilter.linearGradient()
+        g.point0 = CGPoint(x: extent.midX, y: extent.maxY)
+        g.point1 = CGPoint(x: extent.midX, y: extent.minY)
+        g.color0 = c(top)
+        g.color1 = c(bottom)
+        return g.outputImage!.cropped(to: extent)
+    }
+
+    /// Text as an image whose capital letters are `capHeight` pixels tall, origin at zero.
+    static func textImage(_ text: String, fontName: String, capHeight: Double, rgb: (Double, Double, Double)) -> CIImage? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let probe = NSFont(name: fontName, size: 100) else { return nil }
+        let pointSize = capHeight * 100 / max(probe.capHeight, 1)
+        guard let font = NSFont(name: fontName, size: pointSize) else { return nil }
+        let color = NSColor(srgbRed: rgb.0, green: rgb.1, blue: rgb.2, alpha: 1)
+        let string = NSAttributedString(string: trimmed, attributes: [.font: font, .foregroundColor: color])
+        let f = CIFilter.attributedTextImageGenerator()
+        f.text = string
+        f.scaleFactor = 1
+        guard let out = f.outputImage, !out.extent.isEmpty else { return nil }
+        return materializeRGBA(out)
+    }
+
+    /// Places `text` into `photo` at depth `level` (0 far … 1 near): wherever the scene is nearer,
+    /// the scene covers the text. A short ramp keeps the edge from aliasing.
+    static func placeAtDepth(_ text: CIImage, over photo: CIImage, nearness: CIImage, level: Double) -> CIImage {
+        let soft = 0.015
+        // visible = clamp((level - nearness) / (2·soft) + 0.5)
+        let visible = clamp01(affine(nearness, scale: -1 / (2 * soft), bias: 0.5 + level / (2 * soft)))
+        let f = CIFilter.blendWithMask()
+        f.inputImage = text
+        f.backgroundImage = CIImage.empty()
+        f.maskImage = visible.cropped(to: photo.extent)
+        return (f.outputImage ?? text).cropped(to: photo.extent).composited(over: photo)
+    }
+
+    /// Renders an RGBA image to pixels once, so redraws don't re-run its generator.
+    static func materializeRGBA(_ image: CIImage) -> CIImage {
+        let e = image.extent.integral
+        let w = Int(e.width), h = Int(e.height)
+        guard w > 0, h > 0, let cg = GPU.context.createCGImage(image, from: e, format: .RGBA8, colorSpace: GPU.srgb) else { return image }
+        return CIImage(cgImage: cg, options: [.colorSpace: GPU.srgb])
     }
 
     /// Renders a greyscale image to pixels once (half-float, 2 bytes per pixel).
