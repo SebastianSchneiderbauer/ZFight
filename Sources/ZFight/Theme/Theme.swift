@@ -33,7 +33,7 @@ struct ThemeFile: Codable {
     struct Radii: Codable { var control, chip, card, panel, dropZone: CGFloat }
     struct Shadow: Codable { var radius: CGFloat; var y: CGFloat }
     struct Shadows: Codable { var popover, card: Shadow }
-    struct Layout: Codable { var topBar, panelWidth, trafficLightInset: CGFloat }
+    struct Layout: Codable { var topBar, panelWidth, trafficLightLeading: CGFloat }
     struct Spring: Codable { var response: Double; var damping: Double; var reducedFade: Double }
     struct Motion: Codable {
         var snap, base, spatial: Spring

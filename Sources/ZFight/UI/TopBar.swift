@@ -7,7 +7,7 @@ struct TopBar: View {
 
     var body: some View {
         GeometryReader { geo in
-            bar(maxTitleWidth: max(0, geo.size.width / 2 - theme.layout.trafficLightInset
+            bar(maxTitleWidth: max(0, geo.size.width / 2 - theme.layout.trafficLightLeading
                 - theme.layout.panelWidth / 2 - theme.spacing.l))
         }
         .frame(height: theme.layout.topBar)
@@ -16,29 +16,6 @@ struct TopBar: View {
 
     private func bar(maxTitleWidth: CGFloat) -> some View {
         HStack(spacing: theme.spacing.m) {
-            Color.clear.frame(width: theme.layout.trafficLightInset - theme.spacing.m, height: 1)
-
-            if let s = app.session {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(s.image.name)
-                        .font(theme.font(.headline))
-                        .foregroundStyle(theme.colors.textPrimary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    Text(sizeLabel(s))
-                        .lineLimit(1)
-                        .help(sizeLabel(s))
-                        .font(theme.font(.caption))
-                        .foregroundStyle(theme.colors.textTertiary)
-                }
-                .frame(maxWidth: min(220, maxTitleWidth), alignment: .leading)
-                .transition(Motion.presence(from: .leading))
-            } else {
-                Text("ZFight")
-                    .font(theme.font(.headline))
-                    .foregroundStyle(theme.colors.textSecondary)
-            }
-
             Spacer(minLength: theme.spacing.m)
 
             HStack(spacing: theme.spacing.s) {
@@ -65,6 +42,22 @@ struct TopBar: View {
         }
         .padding(.horizontal, theme.spacing.m)
         .frame(height: theme.layout.topBar)
+        .overlay(alignment: .bottomLeading) {
+            Group {
+                if let s = app.session {
+                    FileTitle(name: s.image.name, size: sizeLabel(s))
+                        .id(s.image.id)
+                        .transition(Motion.presence(from: .leading))
+                } else {
+                    Text("ZFight")
+                        .font(theme.font(.label))
+                        .foregroundStyle(theme.colors.textSecondary)
+                }
+            }
+            .frame(maxWidth: maxTitleWidth, alignment: .leading)
+            .padding(.leading, theme.layout.trafficLightLeading)
+            .padding(.bottom, theme.spacing.xs + theme.spacing.xxs)
+        }
         .overlay {
             if let s = app.session {
                 ViewSwitcher(session: s)
@@ -92,6 +85,45 @@ struct TopBar: View {
         var text = Format.size(Int(full.width), Int(full.height))
         if s.image.isReduced { text += " · working copy \(Format.size(s.image.cgImage.width, s.image.cgImage.height))" }
         return text
+    }
+}
+
+/// "name  size" on one line under the window buttons. A name too long for the space
+/// fades out at its end, so the size always stays readable.
+struct FileTitle: View {
+    let name: String
+    let size: String
+    @Environment(\.theme) private var theme
+    @ViewState private var fullWidth: CGFloat = 0
+    @ViewState private var shownWidth: CGFloat = 0
+
+    var body: some View {
+        let truncated = shownWidth > 0 && shownWidth < fullWidth - 0.5
+        HStack(alignment: .firstTextBaseline, spacing: theme.spacing.s) {
+            Text(name)
+                .font(theme.font(.label))
+                .foregroundStyle(theme.colors.textPrimary)
+                .lineLimit(1)
+                .fixedSize()
+                .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { fullWidth = $0 }
+                .frame(minWidth: 0, maxWidth: fullWidth > 0 ? fullWidth : nil, alignment: .leading)
+                .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { shownWidth = $0 }
+                .clipped()
+                .mask {
+                    HStack(spacing: 0) {
+                        Rectangle()
+                        LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                            .frame(width: truncated ? min(theme.spacing.xl, shownWidth) : 0)
+                    }
+                }
+            Text(size)
+                .font(theme.font(.caption))
+                .foregroundStyle(theme.colors.textTertiary)
+                .lineLimit(1)
+                .fixedSize()
+                .layoutPriority(1)
+        }
+        .help("\(name)\n\(size)")
     }
 }
 

@@ -74,7 +74,7 @@
     "popover": { "radius": 24, "y": 10 },
     "card": { "radius": 16, "y": 6 }
   },
-  "layout": { "topBar": 44, "panelWidth": 288, "trafficLightInset": 78 },
+  "layout": { "topBar": 44, "panelWidth": 288, "trafficLightLeading": 10 },
   "motion": {
     "snap": { "response": 0.15, "damping": 1.0, "reducedFade": 0.08 },
     "base": { "response": 0.25, "damping": 0.95, "reducedFade": 0.12 },
