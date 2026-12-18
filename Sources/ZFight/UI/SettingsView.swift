@@ -147,6 +147,22 @@ private struct GeneralSettings: View {
                     .buttonStyle(ZButtonStyle(kind: .secondary, compact: true))
                     .disabled(app.recents.entries.isEmpty)
             }
+
+            SectionTitle("Agents")
+            SettingRow(title: "MCP server", detail: "Lets AI agents remove backgrounds and make depth maps. They ask you before downloading a model.") {
+                Button("Copy command") {
+                    let pb = NSPasteboard.general
+                    pb.clearContents()
+                    pb.setString("claude mcp add zfight -- \(MCPServer.launchCommand)", forType: .string)
+                    app.show(Toast(kind: .success, message: "Copied the command for Claude Code"))
+                }
+                .buttonStyle(ZButtonStyle(kind: .secondary, compact: true))
+            }
+            Text(MCPServer.launchCommand)
+                .font(theme.font(.caption).monospaced())
+                .foregroundStyle(theme.colors.textTertiary)
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }

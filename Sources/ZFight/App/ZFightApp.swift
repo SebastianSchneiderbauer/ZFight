@@ -1,7 +1,17 @@
 import AppKit
 import SwiftUI
 
+/// `ZFight --mcp` runs the headless MCP server for agents; anything else opens the app.
 @main
+enum Main {
+    static func main() {
+        if CommandLine.arguments.contains(MCPServer.commandFlag) {
+            MainActor.assumeIsolated { MCPServer.run() }
+        }
+        ZFightApp.main()
+    }
+}
+
 struct ZFightApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 

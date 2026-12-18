@@ -48,6 +48,29 @@ interruption and are checked against their checksums.
 
 ⚠︎ RMBG 2.0 is for non-commercial use only. Manage, delete or pin models in **Settings › Models**.
 
+## Use it from an agent (MCP)
+
+ZFight includes a [Model Context Protocol](https://modelcontextprotocol.io) server, so AI agents can remove
+backgrounds and make depth maps with the same models and settings. Run the app binary with `--mcp`; no window opens.
+To add it to Claude Code:
+
+```bash
+claude mcp add zfight -- /Applications/ZFight.app/Contents/MacOS/ZFight --mcp
+```
+
+**Settings › General › Agents** copies this command with the path of your copy of ZFight.
+
+| Tool | What it does |
+| --- | --- |
+| `list_models` | Every model with its quality, download size, licence and whether it is installed |
+| `remove_background` | Writes a transparent PNG cutout, optionally with its matte. Edge, feather, grow and threshold |
+| `generate_depth_map` | Writes a 16-bit depth map (PNG or TIFF) or a Turbo/Viridis colour map. Range, curve, smoothing, invert and subject-only |
+| `install_model` | Downloads one model, only with the user's approval |
+
+Agents never download a model silently. A tool that needs a model that isn't installed fails and names it, with its
+size and licence. When the agent's app supports MCP elicitation, ZFight asks you directly before downloading. Otherwise the
+agent has to ask you and confirm that you agreed. Results are written at full resolution and never overwrite files.
+
 ## Build and run
 
 You need macOS 15 or later on Apple Silicon, with Xcode or just the Command Line Tools.
